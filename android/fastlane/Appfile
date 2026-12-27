@@ -1,0 +1,3 @@
+# Generated for SHIPBRICK
+json_key_file("fastlane/play-service-account.json")
+package_name("com.catatuang.catat_uang")

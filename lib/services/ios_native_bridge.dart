@@ -14,14 +14,14 @@ class IosNativeBridge {
       return result;
     } on MissingPluginException {
       throw const NativeBridgeUnavailableException(
-        'Kamera/Vision OCR native hanya aktif saat aplikasi dijalankan di iPhone.',
+        'Kamera/OCR native aktif saat aplikasi dijalankan di iPhone atau Android.',
       );
     } on PlatformException catch (e) {
       throw NativeBridgeException(e.message ?? 'Gagal membaca nota.');
     }
   }
 
-  /// Launches iOS ASWebAuthenticationSession for Google Sign-In handoff.
+  /// Launches native browser auth session (iOS ASWebAuthenticationSession / Android Chrome Custom Tabs).
   static Future<String?> startWebAuth({
     required String url,
     String callbackScheme = 'catatuang',
@@ -36,7 +36,7 @@ class IosNativeBridge {
       );
     } on MissingPluginException {
       throw const NativeBridgeUnavailableException(
-        'Login Google via Safari Sheet aktif saat dijalankan di iPhone.',
+        'Login Google native aktif saat aplikasi dijalankan di iPhone atau Android.',
       );
     } on PlatformException catch (e) {
       throw NativeBridgeException(e.message ?? 'Gagal masuk dengan Google.');

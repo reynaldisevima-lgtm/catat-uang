@@ -1,0 +1,24 @@
+# Generated for SHIPBRICK — Android Google Play Fastlane Automation
+default_platform(:android)
+
+platform :android do
+  desc "Upload signed Flutter AAB to Google Play Console"
+  lane :deploy_play_store do |options|
+    aab = options[:aab_path] || "../build/app/outputs/bundle/release/app-release.aab"
+    track = options[:track] || "internal"
+    release_status = options[:release_status] || "draft"
+
+    upload_to_play_store(
+      package_name: "com.catatuang.catat_uang",
+      json_key: "fastlane/play-service-account.json",
+      aab: aab,
+      track: track,
+      release_status: release_status,
+      skip_upload_apk: true,
+      skip_upload_metadata: true,
+      skip_upload_changelogs: false,
+      skip_upload_images: true,
+      skip_upload_screenshots: true
+    )
+  end
+end

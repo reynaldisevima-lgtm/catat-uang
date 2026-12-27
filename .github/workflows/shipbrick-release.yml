@@ -1,14 +1,13 @@
 # ==============================================================================
-# SHIPBRICK-Compatible GitHub Actions Workflow (Flutter iOS)
-# Project : CatatUang (com.catatuang.catatUang)
-# Modes   :
-#   1. sideload_unsigned (DEFAULT, GRATIS) -> menghasilkan .ipa unsigned siap
-#      install ke iPhone lewat Sideloadly / AltStore / SideStore.
-#   2. testflight_or_appstore -> build signed .ipa & upload ke TestFlight /
-#      App Store via Fastlane (butuh Apple Developer secrets dari SHIPBRICK).
+# SHIPBRICK-Compatible GitHub Actions Workflow (Flutter Android APK & iOS IPA)
+# Project : CatatUang (com.catatuang.catat_uang / com.catatuang.catatUang)
+# Outputs :
+#   1. CatatUang-Android-APK (HP & Tablet Android — langsung install .apk)
+#   2. CatatUang-iOS-Sideload-IPA (iPhone/iPad — Sideloadly / AltStore / SideStore)
+#   3. TestFlight / App Store signed IPA (opsional via workflow_dispatch)
 # ==============================================================================
 
-name: ShipBrick Release (CatatUang iOS)
+name: ShipBrick Release (CatatUang Android & iOS)
 
 on:
   push:
@@ -17,11 +16,13 @@ on:
   workflow_dispatch:
     inputs:
       distribution_mode:
-        description: "Mode build iOS"
+        description: "Mode build"
         required: true
         type: choice
-        default: "sideload_unsigned"
+        default: "android_and_ios_sideload"
         options:
+          - android_and_ios_sideload
+          - android_apk_only
           - sideload_unsigned
           - testflight_or_appstore
       version_name:
@@ -29,11 +30,11 @@ on:
         required: false
         default: "1.0.0"
       build_number:
-        description: "Build number (contoh: 1)"
+        description: "Build number (contoh: 2)"
         required: false
-        default: "1"
+        default: "2"
       ios_target:
-        description: "Target Fastlane (khusus testflight_or_appstore)"
+        description: "Target Fastlane iOS (khusus testflight_or_appstore)"
         required: false
         type: choice
         default: "testflight_internal"
@@ -48,9 +49,52 @@ env:
   IOS_DISTRIBUTION_TARGET: ${{ github.event.inputs.ios_target || 'testflight_internal' }}
 
 jobs:
+  build_android_apk:
+    name: Build Android APK (HP & Tablet Android)
+    if: github.event_name == 'push' || github.event.inputs.distribution_mode == 'android_and_ios_sideload' || github.event.inputs.distribution_mode == 'android_apk_only'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: "stable"
+          cache: true
+
+      - name: Install dependencies & quality gates
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos
+          flutter test
+
+      - name: Build Android Release APK
+        run: |
+          flutter build apk --release \
+            --build-name="$APP_VERSION_NAME" \
+            --build-number="$APP_BUILD_NUMBER"
+          mkdir -p build/android-release
+          cp build/app/outputs/flutter-apk/app-release.apk \
+            "build/android-release/CatatUang-v${APP_VERSION_NAME}+${APP_BUILD_NUMBER}.apk"
+          ls -lh build/android-release/*.apk
+
+      - name: Upload Android APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CatatUang-Android-APK
+          path: build/android-release/*.apk
+          retention-days: 30
+
   build_ios_sideload_unsigned:
     name: Build iOS Unsigned IPA (Sideload Gratis)
-    if: github.event_name == 'push' || github.event.inputs.distribution_mode == 'sideload_unsigned'
+    if: github.event_name == 'push' || github.event.inputs.distribution_mode == 'android_and_ios_sideload' || github.event.inputs.distribution_mode == 'sideload_unsigned'
     runs-on: macos-15
     steps:
       - name: Checkout repository

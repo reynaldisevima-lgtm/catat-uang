@@ -149,7 +149,7 @@ TERIMA KASIH
                         ),
                       ),
                       Text(
-                        'Apple Vision OCR (Gratis & Offline di iPhone)',
+                        'Vision / ML Kit OCR (Gratis & Offline di iOS & Android)',
                         style: TextStyle(
                           fontSize: 12,
                           color: Color(0xFF64748B),
