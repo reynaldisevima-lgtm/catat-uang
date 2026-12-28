@@ -13,6 +13,8 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - '.github/workflows/publish-release.yml'
   workflow_dispatch:
     inputs:
       distribution_mode:

@@ -1,0 +1,58 @@
+name: Publish Direct Download Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag"
+        required: false
+        default: "v1.0.0"
+      ios_run_id:
+        description: "GitHub Actions Run ID for iOS IPA"
+        required: false
+        default: "52090890334"
+      android_run_id:
+        description: "GitHub Actions Run ID for Android APK"
+        required: false
+        default: "52092776274"
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish_release:
+    name: Publish IPA & APK to GitHub Releases
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download built iOS IPA & Android APK artifacts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p release-assets/ios release-assets/android
+          gh run download "${{ github.event.inputs.ios_run_id || '52090890334' }}" \
+            --repo "${{ github.repository }}" \
+            -n CatatUang-iOS-Sideload-IPA \
+            -D release-assets/ios
+          gh run download "${{ github.event.inputs.android_run_id || '52092776274' }}" \
+            --repo "${{ github.repository }}" \
+            -n CatatUang-Android-APK \
+            -D release-assets/android
+          cp release-assets/ios/*.ipa release-assets/CatatUang-v1.0.0-iOS-unsigned.ipa
+          cp release-assets/android/*.apk release-assets/CatatUang-v1.0.0-Android.apk
+          ls -lh release-assets/CatatUang-*
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ github.event.inputs.tag || 'v1.0.0' }}"
+          gh release delete "$TAG" --repo "${{ github.repository }}" --yes 2>/dev/null || true
+          gh release create "$TAG" \
+            release-assets/CatatUang-v1.0.0-iOS-unsigned.ipa \
+            release-assets/CatatUang-v1.0.0-Android.apk \
+            --repo "${{ github.repository }}" \
+            --title "CatatUang $TAG (iOS IPA & Android APK)" \
+            --notes "Unduh langsung 1 klik tanpa perlu login GitHub atau ekstrak ZIP:
+          - **iPhone / iPad (iOS)**: \`CatatUang-v1.0.0-iOS-unsigned.ipa\` (install via Sideloadly / AltStore / SideStore)
+          - **HP & Tablet Android**: \`CatatUang-v1.0.0-Android.apk\` (langsung tap untuk install)"
