@@ -16,12 +16,12 @@ const FIREBASE_CONFIG = {
   firestoreDatabaseId: 'catatuang-db',
 };
 
-async function serveFile(res, filename, contentType) {
+async function serveFile(res, filename, contentType, binary = false) {
   const fullPath = path.join(__dirname, 'public', filename);
-  const content = await fs.readFile(fullPath, 'utf8');
+  const content = await fs.readFile(fullPath, binary ? undefined : 'utf8');
   res.writeHead(200, {
     'Content-Type': contentType,
-    'Cache-Control': 'no-cache',
+    'Cache-Control': binary ? 'public, max-age=86400' : 'no-cache',
   });
   res.end(content);
 }
@@ -37,6 +37,14 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/firebase-config.json') {
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
       res.end(JSON.stringify(FIREBASE_CONFIG));
+      return;
+    }
+    if (url.pathname === '/manifest.webmanifest') {
+      await serveFile(res, 'manifest.webmanifest', 'application/manifest+json; charset=utf-8');
+      return;
+    }
+    if (url.pathname === '/icon-192.png') {
+      await serveFile(res, 'icon-192.png', 'image/png', true);
       return;
     }
     if (url.pathname === '/ios-auth') {

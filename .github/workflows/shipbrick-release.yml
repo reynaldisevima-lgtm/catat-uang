@@ -15,6 +15,7 @@ on:
       - main
     paths-ignore:
       - '.github/workflows/publish-release.yml'
+      - 'cloud_companion/**'
   workflow_dispatch:
     inputs:
       distribution_mode:
