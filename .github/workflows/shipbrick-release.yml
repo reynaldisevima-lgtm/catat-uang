@@ -29,13 +29,13 @@ on:
           - sideload_unsigned
           - testflight_or_appstore
       version_name:
-        description: "Release version name (contoh: 1.1.0)"
+        description: "Release version name (contoh: 1.3.0)"
         required: false
-        default: "1.1.0"
+        default: "1.3.0"
       build_number:
-        description: "Build number (contoh: 3)"
+        description: "Build number (contoh: 5)"
         required: false
-        default: "3"
+        default: "5"
       ios_target:
         description: "Target Fastlane iOS (khusus testflight_or_appstore)"
         required: false
@@ -50,7 +50,7 @@ permissions:
   contents: write
 
 env:
-  APP_VERSION_NAME: ${{ github.event.inputs.version_name || '1.1.0' }}
+  APP_VERSION_NAME: ${{ github.event.inputs.version_name || '1.3.0' }}
   APP_BUILD_NUMBER: ${{ github.event.inputs.build_number || github.run_number }}
   IOS_DISTRIBUTION_TARGET: ${{ github.event.inputs.ios_target || 'testflight_internal' }}
 
@@ -247,8 +247,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="latest"
-          TITLE="CatatUang v${APP_VERSION_NAME}+${APP_BUILD_NUMBER} — Playful Pastel & Animated Icons (Direct Download APK & IPA)"
-          NOTES="Rilis otomatis SHIPBRICK (v${APP_VERSION_NAME}+${APP_BUILD_NUMBER}) — Tema Playful Pastel, ikon celengan pastel 3D, dan ikon beranimasi (bouncy tabs, laser scan Baca Nota, maskot interaktif + konfeti, angka saldo count-up, grafik meluncur). Langsung klik file .apk (Android) atau .ipa (iOS Sideload) di bawah tanpa perlu ekstrak ZIP."
+          TITLE="CatatUang v${APP_VERSION_NAME}+${APP_BUILD_NUMBER} — Smart Family Finance (Direct Download APK & IPA)"
+          NOTES="Rilis otomatis SHIPBRICK (v${APP_VERSION_NAME}+${APP_BUILD_NUMBER}):
+          - Multi-dompet & transfer, anggaran bulanan, tagihan rutin, kategori kustom, pencarian & ekspor CSV, ringkasan Suami–Istri
+          - Auto-Baca Notif Bank & E-Wallet (Android NotificationListenerService & iOS Shortcuts)
+          - Catat Cepat bahasa santai, Sensor Saldo & Kunci PIN, Insight Bulanan & Jatah Harian Aman, Patungan → Auto Piutang, Tema Dark Pastel & Backup/Restore JSON, Pengingat Harian & Jatuh Tempo (H-1)
+          Langsung klik file .apk (Android) atau .ipa (iOS Sideload) di bawah tanpa perlu ekstrak ZIP."
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
             gh release upload "$TAG" release-files/* --clobber --repo "${{ github.repository }}"
             gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" --repo "${{ github.repository }}"
