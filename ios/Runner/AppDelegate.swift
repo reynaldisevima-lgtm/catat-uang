@@ -1,5 +1,7 @@
 import AuthenticationServices
+import AVFoundation
 import Flutter
+import Speech
 import UIKit
 import UserNotifications
 import Vision
@@ -111,6 +113,15 @@ final class CatatUangNativeBridge: NSObject,
   private var pendingReceiptResult: FlutterResult?
   private var webAuthSession: ASWebAuthenticationSession?
 
+  private var speechRecognizer: SFSpeechRecognizer?
+  private var audioEngine: AVAudioEngine?
+  private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
+  private var recognitionTask: SFSpeechRecognitionTask?
+  private var pendingVoiceResult: FlutterResult?
+  private var latestVoiceTranscript: String = ""
+  private var voiceSilenceTimer: Timer?
+  private var voiceMaxTimer: Timer?
+
   init(channel: FlutterMethodChannel) {
     self.channel = channel
     super.init()
@@ -170,9 +181,193 @@ final class CatatUangNativeBridge: NSObject,
     case "cancelAllReminders":
       cancelAllReminders()
       result(true)
+    case "startVoiceInput":
+      let args = call.arguments as? [String: Any]
+      let locale = (args?["locale"] as? String) ?? "id-ID"
+      startVoiceInput(localeId: locale, result: result)
+    case "stopVoiceInput":
+      finishVoiceInput(error: nil)
+      result(true)
     default:
       result(FlutterMethodNotImplemented)
     }
+  }
+
+  private func startVoiceInput(localeId: String, result: @escaping FlutterResult) {
+    DispatchQueue.main.async {
+      if self.pendingVoiceResult != nil {
+        self.finishVoiceInput(error: nil)
+      }
+      self.pendingVoiceResult = result
+      self.latestVoiceTranscript = ""
+
+      SFSpeechRecognizer.requestAuthorization { [weak self] authStatus in
+        DispatchQueue.main.async {
+          guard let self = self else { return }
+          guard authStatus == .authorized else {
+            self.finishVoiceInput(
+              error: FlutterError(
+                code: "SPEECH_DENIED",
+                message: "Izin pengenalan suara ditolak. Aktifkan di Pengaturan iPhone > CatatUang > Pengenalan Suara.",
+                details: nil
+              )
+            )
+            return
+          }
+
+          AVAudioSession.sharedInstance().requestRecordPermission { [weak self] micGranted in
+            DispatchQueue.main.async {
+              guard let self = self else { return }
+              guard micGranted else {
+                self.finishVoiceInput(
+                  error: FlutterError(
+                    code: "MIC_DENIED",
+                    message: "Izin mikrofon ditolak. Aktifkan di Pengaturan iPhone > CatatUang > Mikrofon.",
+                    details: nil
+                  )
+                )
+                return
+              }
+              self.beginAudioRecognition(localeId: localeId)
+            }
+          }
+        }
+      }
+    }
+  }
+
+  private func beginAudioRecognition(localeId: String) {
+    guard pendingVoiceResult != nil else { return }
+    let recognizer = SFSpeechRecognizer(locale: Locale(identifier: localeId)) ?? SFSpeechRecognizer()
+    guard let speechRec = recognizer, speechRec.isAvailable else {
+      finishVoiceInput(
+        error: FlutterError(
+          code: "SPEECH_UNAVAILABLE",
+          message: "Layanan pengenalan suara sedang tidak tersedia di perangkat ini.",
+          details: nil
+        )
+      )
+      return
+    }
+    self.speechRecognizer = speechRec
+
+    do {
+      let audioSession = AVAudioSession.sharedInstance()
+      try audioSession.setCategory(.record, mode: .measurement, options: .duckOthers)
+      try audioSession.setActive(true, options: .notifyOthersOnDeactivation)
+
+      let engine = AVAudioEngine()
+      let request = SFSpeechAudioBufferRecognitionRequest()
+      request.shouldReportPartialResults = true
+      if #available(iOS 13.0, *) {
+        request.requiresOnDeviceRecognition = false
+      }
+
+      let inputNode = engine.inputNode
+      let format = inputNode.outputFormat(forBus: 0)
+      guard format.sampleRate > 0, format.channelCount > 0 else {
+        finishVoiceInput(
+          error: FlutterError(
+            code: "AUDIO_FORMAT",
+            message: "Mikrofon tidak dapat diakses saat ini.",
+            details: nil
+          )
+        )
+        return
+      }
+
+      inputNode.removeTap(onBus: 0)
+      inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
+        request.append(buffer)
+      }
+
+      engine.prepare()
+      try engine.start()
+
+      self.audioEngine = engine
+      self.recognitionRequest = request
+
+      self.voiceMaxTimer?.invalidate()
+      self.voiceMaxTimer = Timer.scheduledTimer(withTimeInterval: 12.0, repeats: false) { [weak self] _ in
+        self?.finishVoiceInput(error: nil)
+      }
+
+      self.recognitionTask = speechRec.recognitionTask(with: request) { [weak self] recResult, recError in
+        DispatchQueue.main.async {
+          guard let self = self else { return }
+          if let recResult = recResult {
+            let text = recResult.bestTranscription.formattedString.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !text.isEmpty {
+              self.latestVoiceTranscript = text
+              self.channel?.invokeMethod("onVoicePartial", arguments: text)
+              self.voiceSilenceTimer?.invalidate()
+              self.voiceSilenceTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: false) { [weak self] _ in
+                self?.finishVoiceInput(error: nil)
+              }
+            }
+            if recResult.isFinal {
+              self.finishVoiceInput(error: nil)
+              return
+            }
+          }
+          if let recError = recError {
+            if !self.latestVoiceTranscript.isEmpty {
+              self.finishVoiceInput(error: nil)
+            } else if self.pendingVoiceResult != nil {
+              self.finishVoiceInput(
+                error: FlutterError(
+                  code: "VOICE_ERROR",
+                  message: recError.localizedDescription,
+                  details: nil
+                )
+              )
+            }
+          }
+        }
+      }
+    } catch {
+      finishVoiceInput(
+        error: FlutterError(
+          code: "AUDIO_ERROR",
+          message: "Gagal menyalakan mikrofon: \(error.localizedDescription)",
+          details: nil
+        )
+      )
+    }
+  }
+
+  private func finishVoiceInput(error: FlutterError?) {
+    voiceSilenceTimer?.invalidate()
+    voiceSilenceTimer = nil
+    voiceMaxTimer?.invalidate()
+    voiceMaxTimer = nil
+
+    if let engine = audioEngine {
+      if engine.isRunning {
+        engine.stop()
+      }
+      engine.inputNode.removeTap(onBus: 0)
+    }
+    audioEngine = nil
+
+    recognitionRequest?.endAudio()
+    recognitionRequest = nil
+
+    recognitionTask?.cancel()
+    recognitionTask = nil
+
+    try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+
+    guard let callback = pendingVoiceResult else { return }
+    pendingVoiceResult = nil
+
+    if let error = error {
+      callback(error)
+    } else {
+      let cleaned = latestVoiceTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
+      callback(cleaned.isEmpty ? nil : cleaned)
+    }
+    latestVoiceTranscript = ""
   }
 
   private func scheduleDailyReminder(enabled: Bool, hour: Int, minute: Int, title: String, body: String) {

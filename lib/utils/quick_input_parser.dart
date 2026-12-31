@@ -33,7 +33,7 @@ class QuickInputParser {
     if (trimmed.isEmpty) return null;
 
     final ref = now ?? DateTime.now();
-    var working = trimmed;
+    var working = _normalizeSpokenNumbers(trimmed);
 
     final amountHit = _parseAmount(working);
     if (amountHit == null || amountHit.value <= 0) return null;
@@ -60,6 +60,131 @@ class QuickInputParser {
       note: note,
       rawText: trimmed,
     );
+  }
+
+  /// Converts spoken Indonesian number phrases (from Apple Speech / Google Voice)
+  /// into digit shorthand so `_parseAmount` handles them cleanly.
+  static String _normalizeSpokenNumbers(String input) {
+    var out = input;
+
+    // Shorthand prefix units: sejuta, seribu, setengah juta, setengah ribu
+    out = out.replaceAllMapped(
+      RegExp(r'\bsetengah\s+juta\b', caseSensitive: false),
+      (_) => '500000',
+    );
+    out = out.replaceAllMapped(
+      RegExp(r'\bsejuta\b', caseSensitive: false),
+      (_) => '1 juta',
+    );
+    out = out.replaceAllMapped(
+      RegExp(r'\bseribu\b', caseSensitive: false),
+      (_) => '1 ribu',
+    );
+
+    // Spoken decimal before unit: e.g. "lima koma lima juta", "5 setengah juta"
+    out = out.replaceAllMapped(
+      RegExp(
+        r'\b(\d+|satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan)\s+(?:setengah)\s+(juta|jt|ribu|rb)\b',
+        caseSensitive: false,
+      ),
+      (m) {
+        final whole = _wordToDigit(m.group(1)!) ?? m.group(1)!;
+        return '$whole,5 ${m.group(2)!}';
+      },
+    );
+    out = out.replaceAllMapped(
+      RegExp(
+        r'\b(\d+|satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan)\s+koma\s+(\d+|satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan)\s+(juta|jt|ribu|rb)\b',
+        caseSensitive: false,
+      ),
+      (m) {
+        final whole = _wordToDigit(m.group(1)!) ?? m.group(1)!;
+        final frac = _wordToDigit(m.group(2)!) ?? m.group(2)!;
+        return '$whole,$frac ${m.group(3)!}';
+      },
+    );
+
+    // Spoken 1..999 number words immediately followed by juta/ribu/miliar
+    const numWordPat =
+        r'(?:seratus|sebelas|sepuluh|satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|ratus|puluh|belas)';
+    out = out.replaceAllMapped(
+      RegExp(
+        '\\b($numWordPat(?:\\s+$numWordPat)*)\\s+(miliar|milyar|juta|jt|ribu|rb)\\b',
+        caseSensitive: false,
+      ),
+      (m) {
+        final parsed = _parseIndonesianWords(m.group(1)!);
+        if (parsed == null || parsed <= 0) return m.group(0)!;
+        return '$parsed ${m.group(2)!}';
+      },
+    );
+
+    return out;
+  }
+
+  static String? _wordToDigit(String word) {
+    return switch (word.toLowerCase()) {
+      'satu' => '1',
+      'dua' => '2',
+      'tiga' => '3',
+      'empat' => '4',
+      'lima' => '5',
+      'enam' => '6',
+      'tujuh' => '7',
+      'delapan' => '8',
+      'sembilan' => '9',
+      _ => null,
+    };
+  }
+
+  static int? _parseIndonesianWords(String phrase) {
+    final tokens = phrase
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .where((t) => t.isNotEmpty)
+        .toList();
+    if (tokens.isEmpty) return null;
+
+    const units = <String, int>{
+      'satu': 1,
+      'dua': 2,
+      'tiga': 3,
+      'empat': 4,
+      'lima': 5,
+      'enam': 6,
+      'tujuh': 7,
+      'delapan': 8,
+      'sembilan': 9,
+      'sepuluh': 10,
+      'sebelas': 11,
+      'seratus': 100,
+    };
+
+    var total = 0;
+    var current = 0;
+    for (final t in tokens) {
+      if (units.containsKey(t)) {
+        final v = units[t]!;
+        if (v == 100) {
+          total += 100;
+        } else {
+          current += v;
+        }
+      } else if (t == 'ratus') {
+        total += (current == 0 ? 1 : current) * 100;
+        current = 0;
+      } else if (t == 'puluh') {
+        total += (current == 0 ? 1 : current) * 10;
+        current = 0;
+      } else if (t == 'belas') {
+        total += (current == 0 ? 1 : current) + 10;
+        current = 0;
+      } else {
+        return null;
+      }
+    }
+    total += current;
+    return total > 0 ? total : null;
   }
 
   static _NumHit? _parseAmount(String text) {

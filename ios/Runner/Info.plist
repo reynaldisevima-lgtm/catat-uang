@@ -41,6 +41,10 @@
 	<string>CatatUang membutuhkan kamera untuk memfoto nota/struk belanja agar nominal dan kategorinya terisi otomatis.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>CatatUang membutuhkan akses galeri untuk memilih foto nota/struk belanja yang ingin dibaca.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>CatatUang membutuhkan akses mikrofon agar kamu bisa mencatat transaksi cepat dengan suara.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>CatatUang menggunakan pengenalan suara Apple untuk mengubah ucapan transaksi menjadi catatan keuangan.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSRequiresIPhoneOS</key>

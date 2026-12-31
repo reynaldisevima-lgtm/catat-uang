@@ -572,6 +572,45 @@ Total Bayar    24.000
         now: now,
       );
       expect(r6, isNull);
+
+      // Spoken Indonesian phrases from Apple Speech / Google Voice
+      final v1 = QuickInputParser.parse(
+        'kopi kenangan dua puluh sembilan ribu gopay',
+        wallets: wallets,
+        now: now,
+      );
+      expect(v1, isNotNull);
+      expect(v1!.amount, 29000);
+      expect(v1.categoryId, 'makan');
+      expect(v1.walletId, 'w_gopay');
+
+      final v2 = QuickInputParser.parse(
+        'gaji masuk lima koma lima juta bca',
+        wallets: wallets,
+        now: now,
+      );
+      expect(v2, isNotNull);
+      expect(v2!.type, TransactionType.income);
+      expect(v2.amount, 5500000);
+      expect(v2.walletId, 'w_bca');
+
+      final v3 = QuickInputParser.parse(
+        'belanja dapur seratus lima puluh ribu tunai',
+        wallets: wallets,
+        now: now,
+      );
+      expect(v3, isNotNull);
+      expect(v3!.amount, 150000);
+      expect(v3.categoryId, 'belanja');
+
+      final v4 = QuickInputParser.parse(
+        'bonus setengah juta bca',
+        wallets: wallets,
+        now: now,
+      );
+      expect(v4, isNotNull);
+      expect(v4!.type, TransactionType.income);
+      expect(v4.amount, 500000);
     });
 
     test('Sensor Saldo masking, PIN lock hash, and Dark Pastel theme persist',

@@ -2,6 +2,7 @@ package com.catatuang.catat_uang
 
 import android.Manifest
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -9,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.provider.Settings
+import android.speech.RecognizerIntent
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -29,6 +31,7 @@ class MainActivity : FlutterActivity() {
         private const val REQ_CAMERA_CAPTURE = 4002
         private const val REQ_GALLERY_PICK = 4003
         private const val REQ_NOTIF_PERMISSION = 4004
+        private const val REQ_VOICE_INPUT = 4005
     }
 
     private var methodChannel: MethodChannel? = null
@@ -36,6 +39,7 @@ class MainActivity : FlutterActivity() {
     private var pendingPhotoUri: Uri? = null
     private var pendingAuthResult: MethodChannel.Result? = null
     private var pendingNotifPermResult: MethodChannel.Result? = null
+    private var pendingVoiceResult: MethodChannel.Result? = null
     private var pendingAuthScheme: String = "catatuang"
     private var awaitingBrowserReturn: Boolean = false
 
@@ -161,6 +165,15 @@ class MainActivity : FlutterActivity() {
                 ReminderScheduler.cancelAll(applicationContext)
                 result.success(true)
             }
+            "startVoiceInput" -> {
+                val locale = call.argument<String>("locale") ?: "id-ID"
+                pendingVoiceResult?.success(null)
+                pendingVoiceResult = result
+                launchVoiceRecognizer(locale)
+            }
+            "stopVoiceInput" -> {
+                result.success(true)
+            }
             else -> result.notImplemented()
         }
     }
@@ -271,6 +284,33 @@ class MainActivity : FlutterActivity() {
     }
 
     @Suppress("DEPRECATION")
+    private fun launchVoiceRecognizer(locale: String) {
+        try {
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, locale)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, locale)
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Ucapkan transaksi, mis. kopi 29 ribu gopay")
+            }
+            startActivityForResult(intent, REQ_VOICE_INPUT)
+        } catch (_: ActivityNotFoundException) {
+            pendingVoiceResult?.error(
+                "VOICE_UNAVAILABLE",
+                "Layanan pengenalan suara Google tidak tersedia di perangkat ini.",
+                null
+            )
+            pendingVoiceResult = null
+        } catch (err: Exception) {
+            pendingVoiceResult?.error(
+                "VOICE_ERROR",
+                "Gagal membuka mikrofon: ${err.message}",
+                null
+            )
+            pendingVoiceResult = null
+        }
+    }
+
+    @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQ_CAMERA_CAPTURE) {
@@ -289,6 +329,17 @@ class MainActivity : FlutterActivity() {
             } else {
                 pendingReceiptResult?.success(null)
                 pendingReceiptResult = null
+            }
+        } else if (requestCode == REQ_VOICE_INPUT) {
+            val cb = pendingVoiceResult
+            pendingVoiceResult = null
+            if (resultCode == Activity.RESULT_OK) {
+                val spoken = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                    ?.firstOrNull()
+                    ?.trim()
+                cb?.success(if (spoken.isNullOrEmpty()) null else spoken)
+            } else {
+                cb?.success(null)
             }
         }
     }

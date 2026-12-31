@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/finance_models.dart';
+import '../services/ios_native_bridge.dart';
 import '../state/finance_store.dart';
 import '../theme/pastel_theme.dart';
 import '../utils/formatters.dart';
@@ -37,12 +38,55 @@ class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
   final TextEditingController _quickCtrl = TextEditingController();
   String _searchQuery = '';
+  bool _isListeningVoice = false;
 
   @override
   void dispose() {
+    if (_isListeningVoice) {
+      IosNativeBridge.stopVoiceInput();
+    }
+    IosNativeBridge.setOnVoicePartial(null);
     _searchCtrl.dispose();
     _quickCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _toggleVoiceQuickInput() async {
+    HapticFeedback.lightImpact();
+    if (_isListeningVoice) {
+      await IosNativeBridge.stopVoiceInput();
+      return;
+    }
+
+    setState(() => _isListeningVoice = true);
+    IosNativeBridge.setOnVoicePartial((partial) {
+      if (!mounted) return;
+      _quickCtrl.text = partial;
+      _quickCtrl.selection = TextSelection.collapsed(offset: partial.length);
+    });
+
+    try {
+      final spoken = await IosNativeBridge.startVoiceInput(locale: 'id-ID');
+      if (!mounted) return;
+      if (spoken != null && spoken.isNotEmpty) {
+        _quickCtrl.text = spoken;
+        _quickCtrl.selection = TextSelection.collapsed(offset: spoken.length);
+        setState(() => _isListeningVoice = false);
+        await _submitQuickInput();
+      }
+    } catch (err) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(err.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    } finally {
+      IosNativeBridge.setOnVoicePartial(null);
+      if (mounted && _isListeningVoice) {
+        setState(() => _isListeningVoice = false);
+      }
+    }
   }
 
   Future<void> _submitQuickInput() async {
@@ -570,13 +614,18 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 12),
 
-                  // 0.5 Catat Cepat (Smart Quick Input — ketik atau pakai mic keyboard)
+                  // 0.5 Catat Cepat (Smart Quick Input — ketik atau suara native)
                   Container(
-                    padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+                    padding: const EdgeInsets.fromLTRB(11, 6, 6, 6),
                     decoration: BoxDecoration(
                       color: PastelColors.cardBg,
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: PastelColors.cardBorder),
+                      border: Border.all(
+                        color: _isListeningVoice
+                            ? PastelColors.expense
+                            : PastelColors.cardBorder,
+                        width: _isListeningVoice ? 1.5 : 1,
+                      ),
                     ),
                     child: Row(
                       children: [
@@ -607,22 +656,61 @@ class _HomeScreenState extends State<HomeScreen> {
                             decoration: InputDecoration(
                               isDense: true,
                               border: InputBorder.none,
-                              hintText:
-                                  'Catat cepat: "kopi 29rb gopay" / mic keyboard',
+                              hintText: _isListeningVoice
+                                  ? 'Mendengarkan... ucapkan transaksi'
+                                  : 'Catat cepat: "kopi 29rb gopay"',
                               hintStyle: TextStyle(
                                 fontSize: 12.2,
-                                color: PastelColors.muted,
+                                color: _isListeningVoice
+                                    ? PastelColors.expense
+                                    : PastelColors.muted,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
                         ),
+                        const SizedBox(width: 4),
+                        Tooltip(
+                          message: _isListeningVoice
+                              ? 'Hentikan rekaman suara'
+                              : 'Catat dengan Suara',
+                          child: InkWell(
+                            onTap: _toggleVoiceQuickInput,
+                            borderRadius: BorderRadius.circular(12),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: _isListeningVoice
+                                    ? PastelColors.expenseSoft
+                                    : PastelColors.softSurface,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: _isListeningVoice
+                                      ? PastelColors.expense
+                                      : PastelColors.cardBorder,
+                                ),
+                              ),
+                              child: Icon(
+                                _isListeningVoice
+                                    ? Icons.stop_rounded
+                                    : Icons.mic_rounded,
+                                size: 18,
+                                color: _isListeningVoice
+                                    ? PastelColors.expense
+                                    : PastelColors.mintDeep,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
                         FilledButton(
                           onPressed: _submitQuickInput,
                           style: FilledButton.styleFrom(
                             backgroundColor: PastelColors.mintDeep,
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
+                              horizontal: 11,
                               vertical: 8,
                             ),
                             minimumSize: Size.zero,
