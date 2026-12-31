@@ -6,36 +6,48 @@
   <title>Masuk CatatUang — Sync Suami-Istri</title>
   <style>
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; min-height: 100vh; background: #f5f7fa; color: #0f172a; display: flex; align-items: center; justify-content: center; padding: 20px; }
-    .card { width: 100%; max-width: 390px; background: #fff; border: 1px solid #e2e8f0; border-radius: 24px; padding: 28px 24px; text-align: center; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08); }
-    .badge { display: inline-flex; width: 56px; height: 56px; border-radius: 18px; background: #0f766e; color: #fff; align-items: center; justify-content: center; font-size: 26px; font-weight: 800; margin-bottom: 14px; }
-    h1 { font-size: 20px; margin: 0 0 8px; }
-    p { font-size: 13.5px; color: #475569; line-height: 1.5; margin: 0 0 20px; }
-    button, a.btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; border: 0; border-radius: 14px; padding: 14px 16px; font-size: 15px; font-weight: 700; cursor: pointer; text-decoration: none; }
-    .primary { background: #0f766e; color: #fff; }
+    body { margin: 0; min-height: 100vh; background: #FFFBF4; color: #2D2424; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .card { width: 100%; max-width: 390px; background: #fff; border: 1px solid #F0E6D8; border-radius: 26px; padding: 28px 24px; text-align: center; box-shadow: 0 12px 32px rgba(45, 36, 36, 0.08); }
+    .mascot { width: 64px; height: 64px; border-radius: 18px; object-fit: cover; margin-bottom: 14px; box-shadow: 0 8px 18px rgba(15, 157, 138, 0.16); }
+    h1 { font-size: 20px; font-weight: 900; margin: 0 0 8px; }
+    p { font-size: 13.5px; color: #7A6D66; line-height: 1.5; margin: 0 0 20px; }
+    button, a.btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; border: 0; border-radius: 16px; padding: 14px 16px; font-size: 15px; font-weight: 800; cursor: pointer; text-decoration: none; }
+    .primary { background: #0F9D8A; color: #fff; }
     .primary:disabled { opacity: 0.6; cursor: wait; }
-    .status { margin-top: 14px; font-size: 12.5px; color: #475569; min-height: 18px; }
-    .err { color: #dc2626; }
+    .secondary { background: #FFF6EA; color: #2D2424; border: 1px solid #F0E6D8; margin-top: 10px; }
+    .status { margin-top: 14px; font-size: 12.5px; color: #7A6D66; min-height: 18px; font-weight: 600; }
+    .err { color: #E11D48; }
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
   <div class="card">
-    <div class="badge">Rp</div>
+    <img class="mascot" src="/icon-192.png" alt="CatatUang" />
     <h1>Masuk ke CatatUang</h1>
-    <p>Masuk dengan akun Google untuk mengaktifkan <b>1 Buku Keuangan Bersama Suami–Istri</b> secara otomatis di iPhone.</p>
+    <p>Masuk dengan akun Google untuk mengaktifkan <b>1 Buku Keuangan Bersama Suami–Istri</b> secara otomatis di aplikasi.</p>
     <button id="login-btn" class="primary">Masuk dengan Google</button>
     <a id="return-btn" class="btn primary hidden" href="#">Kembali ke Aplikasi CatatUang</a>
-    <div id="status" class="status"></div>
+    <button id="switch-btn" class="secondary hidden">Ganti Akun Google</button>
+    <div id="status" class="status">Memeriksa sesi login...</div>
   </div>
 
   <script type="module">
     import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js';
-    import { getAuth, GoogleAuthProvider, signInWithRedirect, signInWithPopup, getRedirectResult, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js';
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithRedirect,
+      getRedirectResult,
+      onAuthStateChanged,
+      signOut,
+    } from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js';
 
     const statusEl = document.getElementById('status');
     const loginBtn = document.getElementById('login-btn');
     const returnBtn = document.getElementById('return-btn');
+    const switchBtn = document.getElementById('switch-btn');
+
+    let handoffStarted = false;
 
     function setStatus(msg, isError = false) {
       statusEl.textContent = msg;
@@ -43,6 +55,9 @@
     }
 
     async function completeHandoff(user) {
+      if (handoffStarted || !user) return;
+      handoffStarted = true;
+      loginBtn.disabled = true;
       try {
         setStatus('Berhasil masuk! Mengalihkan kembali ke CatatUang...');
         const idToken = await user.getIdToken(true);
@@ -56,48 +71,63 @@
         const deepLink = `catatuang://auth#${params.toString()}`;
         returnBtn.href = deepLink;
         returnBtn.classList.remove('hidden');
+        switchBtn.classList.remove('hidden');
         loginBtn.classList.add('hidden');
         window.location.href = deepLink;
       } catch (err) {
+        handoffStarted = false;
+        loginBtn.disabled = false;
         setStatus('Gagal mengambil sesi login: ' + (err.message || err), true);
       }
     }
 
-    const cfg = await fetch('/firebase-config.json').then(r => r.json());
+    const cfg = await fetch('/firebase-config.json', { cache: 'no-store' }).then(r => r.json());
     const app = initializeApp(cfg);
     const auth = getAuth(app);
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
 
+    // 1. Check if returning from Google OAuth redirect (same-origin via /__/auth/handler)
     try {
       const redirectRes = await getRedirectResult(auth);
       if (redirectRes && redirectRes.user) {
         await completeHandoff(redirectRes.user);
+      } else if (!auth.currentUser) {
+        setStatus('');
       }
     } catch (err) {
       setStatus('Login dibatalkan atau gagal: ' + (err.message || err), true);
     }
 
+    // 2. Also handle already-signed-in session
     onAuthStateChanged(auth, async (user) => {
       if (user) {
         await completeHandoff(user);
       }
     });
 
-    loginBtn.addEventListener('click', async () => {
+    // 3. Always use signInWithRedirect inside ASWebAuthenticationSession / Chrome Custom Tabs
+    // (signInWithPopup fails with auth/popup-closed-by-user in mobile auth sheets)
+    async function startGoogleRedirect() {
       loginBtn.disabled = true;
-      setStatus('Membuka Google Sign-In...');
+      setStatus('Mengarahkan ke halaman login Google...');
       try {
-        const res = await signInWithPopup(auth, provider);
-        if (res.user) await completeHandoff(res.user);
+        await signInWithRedirect(auth, provider);
       } catch (err) {
-        if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment')) {
-          await signInWithRedirect(auth, provider);
-        } else {
-          loginBtn.disabled = false;
-          setStatus('Gagal masuk: ' + (err.message || err), true);
-        }
+        loginBtn.disabled = false;
+        setStatus('Gagal membuka Google Sign-In: ' + (err.message || err), true);
       }
+    }
+
+    loginBtn.addEventListener('click', startGoogleRedirect);
+
+    switchBtn.addEventListener('click', async () => {
+      handoffStarted = false;
+      try { await signOut(auth); } catch (_) {}
+      returnBtn.classList.add('hidden');
+      switchBtn.classList.add('hidden');
+      loginBtn.classList.remove('hidden');
+      await startGoogleRedirect();
     });
   </script>
 </body>

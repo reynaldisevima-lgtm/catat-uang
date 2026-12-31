@@ -3680,8 +3680,12 @@ document.addEventListener('click', async (e) => {
     }
     case 'google-signin': {
       state.authLoading = true; state.syncError = null; state.feedback = null; openFamilySheet();
-      try { await signInWithPopup(auth, provider); }
-      catch (err) {
+      try {
+        if (window.navigator.standalone) {
+          await signInWithRedirect(auth, provider); return;
+        }
+        await signInWithPopup(auth, provider);
+      } catch (err) {
         if (err?.code === 'auth/popup-blocked' || err?.code === 'auth/operation-not-supported-in-this-environment') {
           await signInWithRedirect(auth, provider); return;
         }
