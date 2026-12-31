@@ -125,6 +125,82 @@ class IosNativeBridge {
       }
     });
   }
+
+  /// Requests OS notification permission (iOS UNUserNotificationCenter / Android 13+ POST_NOTIFICATIONS).
+  static Future<bool> requestReminderPermission() async {
+    try {
+      return await _channel.invokeMethod<bool>('requestReminderPermission') ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Schedules or cancels the daily local reminder notification.
+  static Future<bool> scheduleDailyReminder({
+    required bool enabled,
+    required int hour,
+    required int minute,
+    String title = 'CatatUang',
+    String body = 'Sudah catat transaksi hari ini?',
+  }) async {
+    try {
+      return await _channel.invokeMethod<bool>('scheduleDailyReminder', {
+            'enabled': enabled,
+            'hour': hour,
+            'minute': minute,
+            'title': title,
+            'body': body,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Schedules upcoming one-shot due-date reminders (recurring H-1 & debt H-1).
+  static Future<bool> scheduleOneShotReminders(
+    List<ScheduledReminderItem> items,
+  ) async {
+    try {
+      return await _channel.invokeMethod<bool>('scheduleOneShotReminders', {
+            'items': items.map((e) => e.toJson()).toList(),
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Cancels all scheduled daily and one-shot reminders.
+  static Future<bool> cancelAllReminders() async {
+    try {
+      return await _channel.invokeMethod<bool>('cancelAllReminders') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+}
+
+class ScheduledReminderItem {
+  const ScheduledReminderItem({
+    required this.id,
+    required this.title,
+    required this.body,
+    required this.triggerEpochMs,
+  });
+
+  final String id;
+  final String title;
+  final String body;
+  final int triggerEpochMs;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'body': body,
+        'triggerEpochMs': triggerEpochMs,
+      };
 }
 
 class NativeBridgeUnavailableException implements Exception {

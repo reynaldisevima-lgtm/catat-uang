@@ -7,6 +7,7 @@ import '../theme/pastel_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/charts.dart';
 import '../widgets/feature_sheets.dart';
+import '../widgets/smart_tools_sheets.dart';
 
 class StatsScreen extends StatefulWidget {
   const StatsScreen({super.key, required this.store});
@@ -66,7 +67,7 @@ class _StatsScreenState extends State<StatsScreen> {
           pinned: true,
           backgroundColor: PastelColors.creamBg,
           surfaceTintColor: Colors.transparent,
-          title: const Text(
+          title: Text(
             'Statistik & Grafik',
             style: TextStyle(
               fontWeight: FontWeight.w900,
@@ -83,7 +84,7 @@ class _StatsScreenState extends State<StatsScreen> {
                 transactions: items,
                 periodLabel: _periodLabel(),
               ),
-              icon: const Icon(
+              icon: Icon(
                 Icons.download_rounded,
                 color: PastelColors.mintDeep,
               ),
@@ -138,7 +139,7 @@ class _StatsScreenState extends State<StatsScreen> {
                       ),
                       Text(
                         _periodLabel(),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w800,
                           color: PastelColors.ink,
                         ),
@@ -187,7 +188,7 @@ class _StatsScreenState extends State<StatsScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             'Selisih Arus Kas',
                             style: TextStyle(
                               fontSize: 12.5,
@@ -224,7 +225,7 @@ class _StatsScreenState extends State<StatsScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          const Text(
+                          Text(
                             'Rasio Hemat',
                             style: TextStyle(
                               fontSize: 11,
@@ -234,7 +235,7 @@ class _StatsScreenState extends State<StatsScreen> {
                           ),
                           Text(
                             '${savingsRate.toStringAsFixed(0)}%',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w900,
                               color: PastelColors.ink,
@@ -248,12 +249,18 @@ class _StatsScreenState extends State<StatsScreen> {
               ),
               const SizedBox(height: 16),
 
+              // Insight Bulanan & Jatah Harian Aman
+              MonthlyInsightCard(
+                insight: widget.store.monthlyInsight(_anchorDate),
+              ),
+              const SizedBox(height: 16),
+
               // 6. Ringkasan Kontribusi Suami–Istri
               _ChartSectionCard(
                 title: 'Ringkasan Suami–Istri',
                 subtitle: 'Kontribusi pemasukan & pengeluaran per pencatat',
                 child: roleSplits.isEmpty
-                    ? const Padding(
+                    ? Padding(
                         padding: EdgeInsets.symmetric(vertical: 12),
                         child: Text(
                           'Belum ada transaksi pada periode ini.',
@@ -292,7 +299,7 @@ class _StatsScreenState extends State<StatsScreen> {
                                     ),
                                     Text(
                                       '${sp.expenseShare.toStringAsFixed(0)}% keluar',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w800,
                                         color: PastelColors.muted,
@@ -308,7 +315,7 @@ class _StatsScreenState extends State<StatsScreen> {
                                         'Masuk: ${IdFormatters.rupiah(sp.income)}',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w700,
                                           color: PastelColors.income,
@@ -322,7 +329,7 @@ class _StatsScreenState extends State<StatsScreen> {
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         textAlign: TextAlign.end,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w700,
                                           color: PastelColors.expense,
@@ -371,7 +378,7 @@ class _StatsScreenState extends State<StatsScreen> {
                     ? Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Text(
+                          Text(
                             'Belum ada batas anggaran bulanan.',
                             style: TextStyle(
                               fontSize: 13,
@@ -412,7 +419,7 @@ class _StatsScreenState extends State<StatsScreen> {
                                         st.category.label,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontWeight: FontWeight.w800,
                                           fontSize: 13.5,
                                           color: PastelColors.ink,
@@ -449,7 +456,7 @@ class _StatsScreenState extends State<StatsScreen> {
                                         '${IdFormatters.rupiah(st.spent)} / ${IdFormatters.rupiah(st.budget.monthlyLimit)}',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 11.5,
                                           color: PastelColors.muted,
                                           fontWeight: FontWeight.w600,
@@ -526,7 +533,7 @@ class _StatCard extends StatelessWidget {
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
               color: PastelColors.muted,
@@ -582,7 +589,7 @@ class _ChartSectionCard extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
                         color: PastelColors.ink,
@@ -591,7 +598,7 @@ class _ChartSectionCard extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       subtitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
                         color: PastelColors.muted,
                       ),

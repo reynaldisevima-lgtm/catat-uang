@@ -46,7 +46,7 @@ class SavingsScreen extends StatelessWidget {
 
     return CustomScrollView(
       slivers: [
-        const SliverAppBar(
+        SliverAppBar(
           pinned: true,
           backgroundColor: PastelColors.creamBg,
           surfaceTintColor: Colors.transparent,
@@ -65,7 +65,7 @@ class SavingsScreen extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
+                gradient: LinearGradient(
                   colors: [
                     PastelColors.butterYellow,
                     PastelColors.peachStart,
@@ -96,7 +96,7 @@ class SavingsScreen extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            Text(
                               'Total Tabungan Terkumpul',
                               style: TextStyle(
                                 color: PastelColors.muted,
@@ -107,7 +107,7 @@ class SavingsScreen extends StatelessWidget {
                             const SizedBox(height: 5),
                             AnimatedBalanceText(
                               amount: totalSaved,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: PastelColors.ink,
                                 fontSize: 27,
                                 fontWeight: FontWeight.w900,
@@ -132,7 +132,7 @@ class SavingsScreen extends StatelessWidget {
                           value: val,
                           minHeight: 9,
                           backgroundColor: Colors.white.withValues(alpha: 0.7),
-                          valueColor: const AlwaysStoppedAnimation<Color>(
+                          valueColor: AlwaysStoppedAnimation<Color>(
                             PastelColors.savings,
                           ),
                         );
@@ -147,7 +147,7 @@ class SavingsScreen extends StatelessWidget {
                           '${goals.length} target tabungan',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: PastelColors.muted,
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
@@ -163,7 +163,7 @@ class SavingsScreen extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.end,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: PastelColors.ink,
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
@@ -178,7 +178,7 @@ class SavingsScreen extends StatelessWidget {
           ),
         ),
         if (goals.isEmpty)
-          const SliverFillRemaining(
+          SliverFillRemaining(
             hasScrollBody: false,
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: 28, vertical: 32),
@@ -246,7 +246,7 @@ class SavingsScreen extends StatelessWidget {
                                     Expanded(
                                       child: Text(
                                         g.name,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontWeight: FontWeight.w800,
                                           fontSize: 15.5,
                                           color: PastelColors.ink,
@@ -264,7 +264,7 @@ class SavingsScreen extends StatelessWidget {
                                           borderRadius:
                                               BorderRadius.circular(99),
                                         ),
-                                        child: const Text(
+                                        child: Text(
                                           'Tercapai!',
                                           style: TextStyle(
                                             fontSize: 11,
@@ -279,7 +279,7 @@ class SavingsScreen extends StatelessWidget {
                                   const SizedBox(height: 2),
                                   Text(
                                     g.note,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12.5,
                                       color: PastelColors.muted,
                                     ),
@@ -312,7 +312,7 @@ class SavingsScreen extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.end,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
                                 color: PastelColors.muted,
@@ -347,7 +347,7 @@ class SavingsScreen extends StatelessWidget {
                               '${(g.progress * 100).toStringAsFixed(0)}% · Kurang ${IdFormatters.compactRupiah(g.remainingAmount)}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 color: PastelColors.muted,
                                 fontWeight: FontWeight.w600,
@@ -358,7 +358,7 @@ class SavingsScreen extends StatelessWidget {
                             const SizedBox(width: 8),
                             Text(
                               IdFormatters.shortDate(g.targetDate!),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 color: PastelColors.muted,
                                 fontWeight: FontWeight.w600,

@@ -7,10 +7,108 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/finance_models.dart';
 import '../services/firebase_sync_service.dart';
 import '../services/ios_native_bridge.dart';
+import '../theme/pastel_theme.dart';
 import '../utils/bank_notif_parser.dart';
 import '../utils/formatters.dart';
+import '../utils/pin_hasher.dart';
 
 enum PeriodFilter { daily, monthly, all }
+
+enum InsightStatus { aman, hatiHati, boros }
+
+class CategoryChangeInsight {
+  const CategoryChangeInsight({
+    required this.category,
+    required this.thisMonth,
+    required this.lastMonth,
+    required this.delta,
+  });
+
+  final CategoryOption category;
+  final int thisMonth;
+  final int lastMonth;
+  final int delta;
+}
+
+class MonthlyInsight {
+  const MonthlyInsight({
+    required this.monthRef,
+    required this.thisMonthIncome,
+    required this.thisMonthExpense,
+    required this.lastMonthSamePeriodExpense,
+    required this.changePct,
+    required this.avgDailySpend,
+    required this.daysElapsed,
+    required this.daysInMonth,
+    required this.remainingDays,
+    required this.safeDailyAllowance,
+    required this.safeDailyFromBudget,
+    required this.topCategoryChanges,
+    required this.status,
+  });
+
+  final DateTime monthRef;
+  final int thisMonthIncome;
+  final int thisMonthExpense;
+  final int lastMonthSamePeriodExpense;
+  final double? changePct;
+  final int avgDailySpend;
+  final int daysElapsed;
+  final int daysInMonth;
+  final int remainingDays;
+  final int safeDailyAllowance;
+  final int? safeDailyFromBudget;
+  final List<CategoryChangeInsight> topCategoryChanges;
+  final InsightStatus status;
+
+  String get statusLabel => switch (status) {
+        InsightStatus.aman => 'Aman',
+        InsightStatus.hatiHati => 'Hati-hati',
+        InsightStatus.boros => 'Boros',
+      };
+}
+
+class SplitFriendShare {
+  const SplitFriendShare({
+    required this.name,
+    required this.amount,
+  });
+
+  final String name;
+  final int amount;
+}
+
+class BackupImportSummary {
+  const BackupImportSummary({
+    required this.transactions,
+    required this.debts,
+    required this.savingsGoals,
+    required this.wallets,
+  });
+
+  final int transactions;
+  final int debts;
+  final int savingsGoals;
+  final int wallets;
+}
+
+class UpcomingDueItem {
+  const UpcomingDueItem({
+    required this.id,
+    required this.kind,
+    required this.title,
+    required this.amount,
+    required this.dueDate,
+    required this.daysUntilDue,
+  });
+
+  final String id;
+  final String kind; // 'recurring' | 'debt'
+  final String title;
+  final int amount;
+  final DateTime dueDate;
+  final int daysUntilDue;
+}
 
 class CategoryBreakdown {
   const CategoryBreakdown({
@@ -83,6 +181,7 @@ class FinanceStore extends ChangeNotifier {
   static const String _storageKey = 'catatuang_store_v1';
   static const String _cloudPrefsKey = 'catatuang_cloud_v1';
   static const String _notifPrefsKey = 'catatuang_notif_store_v1';
+  static const String _uiPrefsKey = 'catatuang_ui_prefs_v1';
 
   final FirebaseSyncService _syncService;
   final List<FinanceTransaction> _transactions = [];
@@ -98,6 +197,16 @@ class FinanceStore extends ChangeNotifier {
   bool _autoSaveBankNotifs = false;
   Set<String> _enabledBankIds =
       BankNotifParser.supportedApps.map((a) => a.id).toSet();
+
+  // Device-local UI, privacy, theme & reminder settings
+  bool _hideAmounts = false;
+  String _pinHash = '';
+  bool _isDarkTheme = false;
+  bool _dailyReminderEnabled = false;
+  int _reminderHour = 20;
+  int _reminderMinute = 0;
+  bool _billReminderEnabled = true;
+  bool _debtReminderEnabled = true;
 
   CloudUserSession? _cloudUser;
   String _familyRole = FamilyRoles.suami;
@@ -128,6 +237,15 @@ class FinanceStore extends ChangeNotifier {
       List.unmodifiable(_pendingBankNotifs);
   bool get autoSaveBankNotifs => _autoSaveBankNotifs;
   Set<String> get enabledBankIds => Set.unmodifiable(_enabledBankIds);
+
+  bool get hideAmounts => _hideAmounts;
+  bool get hasPin => _pinHash.isNotEmpty;
+  bool get isDarkTheme => _isDarkTheme;
+  bool get dailyReminderEnabled => _dailyReminderEnabled;
+  int get reminderHour => _reminderHour;
+  int get reminderMinute => _reminderMinute;
+  bool get billReminderEnabled => _billReminderEnabled;
+  bool get debtReminderEnabled => _debtReminderEnabled;
 
   CloudUserSession? get cloudUser => _cloudUser;
   bool get isSignedIn => _cloudUser != null;
@@ -311,6 +429,34 @@ class FinanceStore extends ChangeNotifier {
       }
     }
 
+    final uiRaw = prefs.getString(_uiPrefsKey);
+    _hideAmounts = false;
+    _pinHash = '';
+    _isDarkTheme = false;
+    _dailyReminderEnabled = false;
+    _reminderHour = 20;
+    _reminderMinute = 0;
+    _billReminderEnabled = true;
+    _debtReminderEnabled = true;
+    if (uiRaw != null && uiRaw.isNotEmpty) {
+      try {
+        final ud = jsonDecode(uiRaw) as Map<String, dynamic>;
+        _hideAmounts = ud['hideAmounts'] as bool? ?? false;
+        _pinHash = ud['pinHash'] as String? ?? '';
+        _isDarkTheme = ud['isDarkTheme'] as bool? ?? false;
+        _dailyReminderEnabled = ud['dailyReminderEnabled'] as bool? ?? false;
+        _reminderHour = (ud['reminderHour'] as num?)?.toInt().clamp(0, 23) ?? 20;
+        _reminderMinute =
+            (ud['reminderMinute'] as num?)?.toInt().clamp(0, 59) ?? 0;
+        _billReminderEnabled = ud['billReminderEnabled'] as bool? ?? true;
+        _debtReminderEnabled = ud['debtReminderEnabled'] as bool? ?? true;
+      } catch (err) {
+        debugPrint('CatatUang: gagal memuat preferensi tampilan: $err');
+      }
+    }
+    IdFormatters.maskAmounts = _hideAmounts;
+    PastelColors.isDark = _isDarkTheme;
+
     _loaded = true;
     notifyListeners();
 
@@ -320,6 +466,7 @@ class FinanceStore extends ChangeNotifier {
       ),
     );
     unawaited(syncNativeBankNotifs());
+    unawaited(rescheduleReminders());
 
     if (isUsingSharedCloudBook) {
       _startAutoPoll();
@@ -378,6 +525,21 @@ class FinanceStore extends ChangeNotifier {
       'seenFingerprints': _seenNotifFingerprints,
     });
     await prefs.setString(_notifPrefsKey, payload);
+  }
+
+  Future<void> _persistUiPrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    final payload = jsonEncode({
+      'hideAmounts': _hideAmounts,
+      'pinHash': _pinHash,
+      'isDarkTheme': _isDarkTheme,
+      'dailyReminderEnabled': _dailyReminderEnabled,
+      'reminderHour': _reminderHour,
+      'reminderMinute': _reminderMinute,
+      'billReminderEnabled': _billReminderEnabled,
+      'debtReminderEnabled': _debtReminderEnabled,
+    });
+    await prefs.setString(_uiPrefsKey, payload);
   }
 
   void _sortAll() {
@@ -2009,6 +2171,467 @@ class FinanceStore extends ChangeNotifier {
     return count;
   }
 
+  // ---------------------------------------------------------------------------
+  // 8. Sensor Saldo (Privacy Mask), Kunci PIN & Tema Dark Pastel
+  // ---------------------------------------------------------------------------
+
+  Future<void> setHideAmounts(bool value) async {
+    if (_hideAmounts == value && IdFormatters.maskAmounts == value) return;
+    _hideAmounts = value;
+    IdFormatters.maskAmounts = value;
+    notifyListeners();
+    await _persistUiPrefs();
+  }
+
+  Future<void> toggleHideAmounts() => setHideAmounts(!_hideAmounts);
+
+  bool verifyPin(String pin) => PinHasher.verifyPin(pin, _pinHash);
+
+  Future<void> setPin(String pin) async {
+    final cleaned = pin.trim();
+    if (!RegExp(r'^\d{4,6}$').hasMatch(cleaned)) {
+      throw const FormatException('PIN harus terdiri dari 4–6 angka.');
+    }
+    _pinHash = PinHasher.hashPin(cleaned);
+    notifyListeners();
+    await _persistUiPrefs();
+  }
+
+  Future<void> removePin() async {
+    if (_pinHash.isEmpty) return;
+    _pinHash = '';
+    notifyListeners();
+    await _persistUiPrefs();
+  }
+
+  Future<void> setDarkTheme(bool dark) async {
+    if (_isDarkTheme == dark && PastelColors.isDark == dark) return;
+    _isDarkTheme = dark;
+    PastelColors.isDark = dark;
+    notifyListeners();
+    await _persistUiPrefs();
+  }
+
+  Future<void> toggleDarkTheme() => setDarkTheme(!_isDarkTheme);
+
+  // ---------------------------------------------------------------------------
+  // 9. Insight Bulanan & Jatah Harian Aman
+  // ---------------------------------------------------------------------------
+
+  MonthlyInsight monthlyInsight([DateTime? reference]) {
+    final now = reference ?? DateTime.now();
+    final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
+    final daysElapsed = now.day.clamp(1, daysInMonth);
+    final remainingDays = (daysInMonth - daysElapsed + 1).clamp(1, daysInMonth);
+
+    final prevMonthRef = DateTime(now.year, now.month - 1, 1);
+    final prevDaysInMonth =
+        DateTime(prevMonthRef.year, prevMonthRef.month + 1, 0).day;
+    final prevCutoffDay =
+        daysElapsed > prevDaysInMonth ? prevDaysInMonth : daysElapsed;
+
+    var thisIncome = 0;
+    var thisExpense = 0;
+    var lastSameExpense = 0;
+    final thisByCat = <String, int>{};
+    final lastByCat = <String, int>{};
+
+    for (final tx in _transactions) {
+      if (tx.date.year == now.year && tx.date.month == now.month) {
+        if (tx.type == TransactionType.income) {
+          thisIncome += tx.amount;
+        } else if (tx.type == TransactionType.expense) {
+          thisExpense += tx.amount;
+          thisByCat[tx.categoryId] = (thisByCat[tx.categoryId] ?? 0) + tx.amount;
+        }
+      } else if (tx.date.year == prevMonthRef.year &&
+          tx.date.month == prevMonthRef.month &&
+          tx.date.day <= prevCutoffDay &&
+          tx.type == TransactionType.expense) {
+        lastSameExpense += tx.amount;
+        lastByCat[tx.categoryId] = (lastByCat[tx.categoryId] ?? 0) + tx.amount;
+      }
+    }
+
+    final changePct = lastSameExpense > 0
+        ? ((thisExpense - lastSameExpense) / lastSameExpense) * 100.0
+        : null;
+    final avgDaily = (thisExpense / daysElapsed).round();
+    final netLeft = thisIncome - thisExpense;
+    final safeDaily = netLeft > 0 ? (netLeft / remainingDays).floor() : 0;
+
+    final budgetStatuses = budgetStatusesForMonth(now);
+    int? safeDailyBudget;
+    var anyBudgetOver = false;
+    if (budgetStatuses.isNotEmpty) {
+      var totalLimit = 0;
+      var totalSpent = 0;
+      for (final b in budgetStatuses) {
+        totalLimit += b.budget.monthlyLimit;
+        totalSpent += b.spent;
+        if (b.isOverBudget) anyBudgetOver = true;
+      }
+      final remBudget = totalLimit - totalSpent;
+      safeDailyBudget =
+          remBudget > 0 ? (remBudget / remainingDays).floor() : 0;
+    }
+
+    final allCatIds = <String>{...thisByCat.keys, ...lastByCat.keys};
+    final catChanges = allCatIds.map((catId) {
+      final curr = thisByCat[catId] ?? 0;
+      final prev = lastByCat[catId] ?? 0;
+      return CategoryChangeInsight(
+        category: categoryById(catId, TransactionType.expense),
+        thisMonth: curr,
+        lastMonth: prev,
+        delta: curr - prev,
+      );
+    }).where((c) => c.delta != 0).toList()
+      ..sort((a, b) => b.delta.abs().compareTo(a.delta.abs()));
+
+    InsightStatus status;
+    if (anyBudgetOver ||
+        (thisIncome > 0 && thisExpense > thisIncome) ||
+        (changePct != null && changePct >= 25)) {
+      status = InsightStatus.boros;
+    } else if ((thisIncome > 0 && thisExpense >= thisIncome * 0.8) ||
+        (changePct != null && changePct >= 10)) {
+      status = InsightStatus.hatiHati;
+    } else {
+      status = InsightStatus.aman;
+    }
+
+    return MonthlyInsight(
+      monthRef: now,
+      thisMonthIncome: thisIncome,
+      thisMonthExpense: thisExpense,
+      lastMonthSamePeriodExpense: lastSameExpense,
+      changePct: changePct,
+      avgDailySpend: avgDaily,
+      daysElapsed: daysElapsed,
+      daysInMonth: daysInMonth,
+      remainingDays: remainingDays,
+      safeDailyAllowance: safeDaily,
+      safeDailyFromBudget: safeDailyBudget,
+      topCategoryChanges: catChanges.take(3).toList(),
+      status: status,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 10. Split Bill / Patungan -> Auto Piutang
+  // ---------------------------------------------------------------------------
+
+  Future<void> addSplitBill({
+    required String description,
+    required int myShare,
+    required List<SplitFriendShare> friendShares,
+    required String categoryId,
+    required String walletId,
+    DateTime? date,
+    int dueDays = 7,
+  }) async {
+    final desc = description.trim().isEmpty ? 'Patungan' : description.trim();
+    final txDate = date ?? DateTime.now();
+    final validFriends = friendShares
+        .where((f) => f.name.trim().isNotEmpty && f.amount > 0)
+        .toList();
+    final friendsTotal = validFriends.fold<int>(0, (s, f) => s + f.amount);
+
+    if (myShare > 0) {
+      await addTransaction(
+        type: TransactionType.expense,
+        amount: myShare,
+        categoryId: categoryId,
+        date: txDate,
+        note: 'Patungan: $desc (bagian saya)',
+        walletId: walletId,
+      );
+    }
+
+    if (friendsTotal > 0) {
+      final names = validFriends.map((f) => f.name.trim()).join(', ');
+      await addTransaction(
+        type: TransactionType.expense,
+        amount: friendsTotal,
+        categoryId: 'lainnya_keluar',
+        date: txDate,
+        note: 'Talangan patungan: $desc ($names)',
+        walletId: walletId,
+      );
+
+      final dueDate = txDate.add(Duration(days: dueDays));
+      for (final f in validFriends) {
+        await addDebt(
+          personName: f.name.trim(),
+          type: DebtType.owedToMe,
+          totalAmount: f.amount,
+          dueDate: dueDate,
+          note: 'Patungan: $desc',
+        );
+      }
+    }
+    unawaited(rescheduleReminders());
+  }
+
+  // ---------------------------------------------------------------------------
+  // 11. Backup & Restore JSON
+  // ---------------------------------------------------------------------------
+
+  String exportBackupJson() {
+    const encoder = JsonEncoder.withIndent('  ');
+    return encoder.convert({
+      'app': 'CatatUang',
+      'version': 2,
+      'exportedAt': DateTime.now().toIso8601String(),
+      'transactions': _transactions.map((t) => t.toJson()).toList(),
+      'debts': _debts.map((d) => d.toJson()).toList(),
+      'savingsGoals': _savingsGoals.map((g) => g.toJson()).toList(),
+      'wallets': _wallets.map((w) => w.toJson()).toList(),
+      'budgets': _budgets.map((b) => b.toJson()).toList(),
+      'recurring': _recurring.map((r) => r.toJson()).toList(),
+      'customCategories': _customCategories.map((c) => c.toJson()).toList(),
+    });
+  }
+
+  Future<BackupImportSummary> importBackupJson(String rawJson) async {
+    final trimmed = rawJson.trim();
+    if (trimmed.isEmpty) {
+      throw const FormatException('Teks backup JSON masih kosong.');
+    }
+    final dynamic parsed;
+    try {
+      parsed = jsonDecode(trimmed);
+    } catch (_) {
+      throw const FormatException('Format JSON tidak valid. Pastikan seluruh isi backup ditempel lengkap.');
+    }
+    if (parsed is! Map<String, dynamic>) {
+      throw const FormatException('Struktur backup JSON tidak dikenali.');
+    }
+
+    final hasAnyKey = parsed.containsKey('transactions') ||
+        parsed.containsKey('debts') ||
+        parsed.containsKey('savingsGoals') ||
+        parsed.containsKey('wallets');
+    if (!hasAnyKey) {
+      throw const FormatException('File JSON ini bukan backup CatatUang.');
+    }
+
+    final txList = (parsed['transactions'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(FinanceTransaction.fromJson)
+        .toList();
+    final debtList = (parsed['debts'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(DebtRecord.fromJson)
+        .toList();
+    final goalList = (parsed['savingsGoals'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(SavingsGoal.fromJson)
+        .toList();
+    final walletList = (parsed['wallets'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(WalletAccount.fromJson)
+        .toList();
+    final budgetList = (parsed['budgets'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(CategoryBudget.fromJson)
+        .toList();
+    final recList = (parsed['recurring'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(RecurringTemplate.fromJson)
+        .toList();
+    final catList = (parsed['customCategories'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(CustomCategory.fromJson)
+        .toList();
+
+    _transactions
+      ..clear()
+      ..addAll(txList);
+    _debts
+      ..clear()
+      ..addAll(debtList);
+    _savingsGoals
+      ..clear()
+      ..addAll(goalList);
+    _wallets
+      ..clear()
+      ..addAll(walletList.isEmpty ? WalletAccount.defaults() : walletList);
+    _budgets
+      ..clear()
+      ..addAll(budgetList);
+    _recurring
+      ..clear()
+      ..addAll(recList);
+    _customCategories
+      ..clear()
+      ..addAll(catList);
+
+    _sortAll();
+    notifyListeners();
+    await _persist();
+    unawaited(rescheduleReminders());
+
+    return BackupImportSummary(
+      transactions: _transactions.length,
+      debts: _debts.length,
+      savingsGoals: _savingsGoals.length,
+      wallets: _wallets.length,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 12. Pengingat Harian & Jatuh Tempo (Native AlarmManager / UNUserNotificationCenter)
+  // ---------------------------------------------------------------------------
+
+  List<UpcomingDueItem> upcomingDueItems({
+    DateTime? now,
+    int withinDays = 3,
+  }) {
+    final ref = now ?? DateTime.now();
+    final today = DateTime(ref.year, ref.month, ref.day);
+    final items = <UpcomingDueItem>[];
+
+    for (final rec in _recurring) {
+      if (rec.isPaidForMonth(ref)) continue;
+      final daysInThisMonth = DateTime(ref.year, ref.month + 1, 0).day;
+      final clampedDay = rec.dayOfMonth.clamp(1, daysInThisMonth);
+      var due = DateTime(ref.year, ref.month, clampedDay);
+      if (due.isBefore(today)) {
+        final nextM = DateTime(ref.year, ref.month + 1, 1);
+        final nextDays = DateTime(nextM.year, nextM.month + 1, 0).day;
+        due = DateTime(nextM.year, nextM.month, rec.dayOfMonth.clamp(1, nextDays));
+      }
+      final diff = due.difference(today).inDays;
+      if (diff >= 0 && diff <= withinDays) {
+        items.add(
+          UpcomingDueItem(
+            id: 'rec_${rec.id}',
+            kind: 'recurring',
+            title: rec.title,
+            amount: rec.amount,
+            dueDate: due,
+            daysUntilDue: diff,
+          ),
+        );
+      }
+    }
+
+    for (final debt in _debts) {
+      if (debt.isSettled || debt.dueDate == null) continue;
+      final d = debt.dueDate!;
+      final due = DateTime(d.year, d.month, d.day);
+      final diff = due.difference(today).inDays;
+      if (diff >= -3 && diff <= withinDays) {
+        final prefix = debt.type == DebtType.owe ? 'Hutang ke' : 'Piutang dari';
+        items.add(
+          UpcomingDueItem(
+            id: 'debt_${debt.id}',
+            kind: 'debt',
+            title: '$prefix ${debt.personName}',
+            amount: debt.remainingAmount,
+            dueDate: due,
+            daysUntilDue: diff,
+          ),
+        );
+      }
+    }
+
+    items.sort((a, b) => a.daysUntilDue.compareTo(b.daysUntilDue));
+    return items;
+  }
+
+  Future<void> updateReminderSettings({
+    bool? dailyEnabled,
+    int? hour,
+    int? minute,
+    bool? billEnabled,
+    bool? debtEnabled,
+  }) async {
+    if (dailyEnabled != null) _dailyReminderEnabled = dailyEnabled;
+    if (hour != null) _reminderHour = hour.clamp(0, 23);
+    if (minute != null) _reminderMinute = minute.clamp(0, 59);
+    if (billEnabled != null) _billReminderEnabled = billEnabled;
+    if (debtEnabled != null) _debtReminderEnabled = debtEnabled;
+
+    notifyListeners();
+    await _persistUiPrefs();
+    if (_dailyReminderEnabled || _billReminderEnabled || _debtReminderEnabled) {
+      await IosNativeBridge.requestReminderPermission();
+    }
+    await rescheduleReminders();
+  }
+
+  Future<void> rescheduleReminders({DateTime? now}) async {
+    final ref = now ?? DateTime.now();
+    await IosNativeBridge.scheduleDailyReminder(
+      enabled: _dailyReminderEnabled,
+      hour: _reminderHour,
+      minute: _reminderMinute,
+      title: 'CatatUang',
+      body: 'Sudah catat transaksi hari ini?',
+    );
+
+    final oneShots = <ScheduledReminderItem>[];
+    final today = DateTime(ref.year, ref.month, ref.day);
+    final horizon = today.add(const Duration(days: 30));
+
+    if (_billReminderEnabled) {
+      for (final rec in _recurring) {
+        final daysInThisMonth = DateTime(ref.year, ref.month + 1, 0).day;
+        var due = DateTime(
+          ref.year,
+          ref.month,
+          rec.dayOfMonth.clamp(1, daysInThisMonth),
+        );
+        if (rec.isPaidForMonth(ref) || due.isBefore(today)) {
+          final nm = DateTime(ref.year, ref.month + 1, 1);
+          final nd = DateTime(nm.year, nm.month + 1, 0).day;
+          due = DateTime(nm.year, nm.month, rec.dayOfMonth.clamp(1, nd));
+        }
+        final trigger = DateTime(due.year, due.month, due.day, 9, 0)
+            .subtract(const Duration(days: 1));
+        if (trigger.isAfter(ref) && trigger.isBefore(horizon)) {
+          oneShots.add(
+            ScheduledReminderItem(
+              id: 'bill_${rec.id}',
+              title: 'Pengingat Tagihan Besok',
+              body:
+                  '${rec.title} (${IdFormatters.rupiahRaw(rec.amount)}) jatuh tempo besok.',
+              triggerEpochMs: trigger.millisecondsSinceEpoch,
+            ),
+          );
+        }
+      }
+    }
+
+    if (_debtReminderEnabled) {
+      for (final debt in _debts) {
+        if (debt.isSettled || debt.dueDate == null) continue;
+        final d = debt.dueDate!;
+        final trigger = DateTime(d.year, d.month, d.day, 9, 0)
+            .subtract(const Duration(days: 1));
+        if (trigger.isAfter(ref) && trigger.isBefore(horizon)) {
+          final label = debt.type == DebtType.owe
+              ? 'Hutang ke ${debt.personName}'
+              : 'Piutang dari ${debt.personName}';
+          oneShots.add(
+            ScheduledReminderItem(
+              id: 'debt_${debt.id}',
+              title: 'Pengingat Jatuh Tempo Besok',
+              body:
+                  '$label sebesar ${IdFormatters.rupiahRaw(debt.remainingAmount)} jatuh tempo besok.',
+              triggerEpochMs: trigger.millisecondsSinceEpoch,
+            ),
+          );
+        }
+      }
+    }
+
+    await IosNativeBridge.scheduleOneShotReminders(oneShots);
+  }
+
   Future<void> clearAllData() async {
     _transactions.clear();
     _debts.clear();
@@ -2023,5 +2646,6 @@ class FinanceStore extends ChangeNotifier {
     notifyListeners();
     await _persist();
     await _persistNotifPrefs();
+    unawaited(rescheduleReminders());
   }
 }

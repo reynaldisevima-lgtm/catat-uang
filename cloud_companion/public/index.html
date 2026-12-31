@@ -211,6 +211,69 @@
     .color-dot { width: 30px; height: 30px; border-radius: 99px; border: 2.5px solid transparent; cursor: pointer; }
     .color-dot.sel { border-color: var(--text); transform: scale(1.1); }
 
+    [data-theme="dark"] {
+      --bg: #1E1B1A;
+      --surface: #2A2624;
+      --soft: #332E2B;
+      --border: #3D3633;
+      --text: #F5EEE8;
+      --muted: #B5A99F;
+      --primary: #2DD4BF;
+      --primary-dark: #5EEAD4;
+      --mint-soft: #1D3B37;
+      --peach: #3E2D28;
+      --blush: #3D2935;
+      --butter: #3D341E;
+      --lavender: #2F2742;
+      --green: #34D399;
+      --green-soft: #19382C;
+      --red: #FB7185;
+      --red-soft: #40212A;
+      --amber: #FBBF24;
+      --amber-soft: #3F321B;
+      --blue: #38BDF8;
+    }
+    [data-theme="dark"] .topbar { background: rgba(30,27,26,0.92); }
+    [data-theme="dark"] .bottom-nav { background: rgba(42,38,36,0.96); }
+    [data-theme="dark"] .hero-card { border-color: var(--border); box-shadow: 0 12px 26px rgba(0,0,0,0.32); }
+    [data-theme="dark"] .hero-mini { background: rgba(30,27,26,0.68); border-color: var(--border); }
+    [data-theme="dark"] .tx-row { border-bottom-color: var(--border); }
+    [data-theme="dark"] .progress-track { background: #3D3633; }
+    [data-theme="dark"] .handle { background: #544B46; }
+    [data-theme="dark"] .input:focus { background: var(--surface); }
+    [data-theme="dark"] .wallet-edit-btn { background: rgba(42,38,36,0.85); }
+    [data-theme="dark"] .role-suami { background: #1E3A5F; color: #93C5FD; }
+    [data-theme="dark"] .role-istri { background: #4A1D37; color: #F9A8D4; }
+    [data-theme="dark"] .banner-warn { border-color: #6B5723; }
+    [data-theme="dark"] .banner-danger { border-color: #7F2C3E; }
+    [data-theme="dark"] .banner-rec { border-color: #4C3E73; }
+    [data-theme="dark"] .chip.dark { background: var(--text); color: #1E1B1A; border-color: var(--text); }
+    [data-theme="dark"] .err-banner { border-color: #7F2C3E; color: #FDA4AF; }
+    [data-theme="dark"] .ok-banner { border-color: #1F5B52; color: var(--primary-dark); }
+
+    .quick-input-bar { display: flex; align-items: center; gap: 7px; margin-top: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 6px 6px 6px 11px; }
+    .quick-input-bar input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); font-size: 13.5px; font-weight: 700; outline: none; padding: 6px 2px; }
+    .quick-input-bar input::placeholder { color: var(--muted); font-weight: 600; }
+    .mic-btn { width: 34px; height: 34px; border-radius: 12px; border: 0; background: var(--soft); color: var(--text); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+    .mic-btn.listening { background: var(--red-soft); color: var(--red); animation: fabPop 0.9s infinite; }
+
+    .insight-card { margin-top: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 22px; padding: 14px 15px; }
+    .status-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 99px; font-size: 11px; font-weight: 900; }
+    .status-aman { background: var(--green-soft); color: var(--green); }
+    .status-hati { background: var(--butter); color: var(--amber); }
+    .status-boros { background: var(--red-soft); color: var(--red); }
+
+    .pin-overlay { position: fixed; inset: 0; z-index: 90; background: var(--bg); display: none; align-items: center; justify-content: center; padding: 24px; }
+    .pin-overlay.open { display: flex; }
+    .pin-box { width: 100%; max-width: 330px; text-align: center; }
+    .pin-dots { display: flex; justify-content: center; gap: 12px; margin: 20px 0 8px; }
+    .pin-dot { width: 14px; height: 14px; border-radius: 99px; background: var(--border); transition: transform 0.14s ease, background 0.14s ease; }
+    .pin-dot.filled { background: var(--primary); transform: scale(1.15); }
+    .pin-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+    .pin-key { height: 58px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 22px; font-weight: 900; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    .pin-key:active { transform: scale(0.95); }
+    .pin-key.ok { background: var(--mint-soft); color: var(--primary-dark); }
+
     @media (min-width: 720px) {
       .rail { display: flex; }
       .bottom-nav { display: none; }
@@ -219,7 +282,7 @@
       .sheet { border-radius: 28px; padding-bottom: 24px; }
     }
     @media print {
-      .rail, .bottom-nav, .fab, .modal-backdrop, .quick-bar, .tool-strip, .search-box, .chip-row, .icon-btn, .link-btn, .wallet-edit-btn { display: none !important; }
+      .rail, .bottom-nav, .fab, .modal-backdrop, .pin-overlay, .quick-bar, .quick-input-bar, .tool-strip, .search-box, .chip-row, .icon-btn, .link-btn, .wallet-edit-btn { display: none !important; }
       body { background: #fff !important; }
       .container { max-width: 100% !important; padding: 0 !important; }
     }
@@ -243,6 +306,9 @@
   <div class="modal-backdrop" id="modal-backdrop">
     <div class="sheet" id="modal-sheet"></div>
   </div>
+
+  <div class="pin-overlay" id="pin-overlay"></div>
+  <input type="file" id="backup-file-input" accept="application/json,.json" style="display:none;" />
 
   <script type="module" src="/app.js"></script>
 </body>

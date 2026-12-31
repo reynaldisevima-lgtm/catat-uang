@@ -197,7 +197,7 @@ class _BankNotifSheetBodyState extends State<_BankNotifSheetBody>
                         ),
                       ),
                       const SizedBox(width: 12),
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -271,7 +271,7 @@ class _BankNotifSheetBodyState extends State<_BankNotifSheetBody>
                               Expanded(
                                 child: Text(
                                   _statusMessage!,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
                                     color: PastelColors.ink,
@@ -305,7 +305,7 @@ class _BankNotifSheetBodyState extends State<_BankNotifSheetBody>
                                         '$n transaksi bank berhasil disimpan!';
                                   });
                                 },
-                                child: const Text(
+                                child: Text(
                                   'Simpan Semua',
                                   style: TextStyle(
                                     fontSize: 12,
@@ -316,7 +316,7 @@ class _BankNotifSheetBodyState extends State<_BankNotifSheetBody>
                               )
                             : null,
                         child: pending.isEmpty
-                            ? const Padding(
+                            ? Padding(
                                 padding: EdgeInsets.symmetric(vertical: 8),
                                 child: Text(
                                   'Belum ada notifikasi bank yang menunggu ditinjau. Coba tekan salah satu contoh di bawah atau aktifkan Auto-Baca!',
@@ -400,7 +400,7 @@ class _BankNotifSheetBodyState extends State<_BankNotifSheetBody>
                                           item.note,
                                           maxLines: 2,
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 12.5,
                                             fontWeight: FontWeight.w700,
                                             color: PastelColors.ink,
@@ -411,7 +411,7 @@ class _BankNotifSheetBodyState extends State<_BankNotifSheetBody>
                                           '${cat.label} · $walletName',
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 11.5,
                                             fontWeight: FontWeight.w600,
                                             color: PastelColors.muted,
@@ -478,16 +478,16 @@ class _BankNotifSheetBodyState extends State<_BankNotifSheetBody>
                                                   vertical: 7,
                                                 ),
                                                 minimumSize: Size.zero,
-                                                side: const BorderSide(
+                                                side: BorderSide(
                                                   color: PastelColors.cardBorder,
                                                 ),
                                               ),
-                                              icon: const Icon(
+                                              icon: Icon(
                                                 Icons.edit_rounded,
                                                 size: 15,
                                                 color: PastelColors.ink,
                                               ),
-                                              label: const Text(
+                                              label: Text(
                                                 'Ubah',
                                                 style: TextStyle(
                                                   fontSize: 12,
@@ -507,7 +507,7 @@ class _BankNotifSheetBodyState extends State<_BankNotifSheetBody>
                                                 ),
                                                 minimumSize: Size.zero,
                                               ),
-                                              child: const Text(
+                                              child: Text(
                                                 'Abaikan',
                                                 style: TextStyle(
                                                   fontSize: 12,
@@ -545,12 +545,12 @@ class _BankNotifSheetBodyState extends State<_BankNotifSheetBody>
                               children: _samples.map((s) {
                                 return ActionChip(
                                   backgroundColor: PastelColors.creamBg,
-                                  side: const BorderSide(
+                                  side: BorderSide(
                                     color: PastelColors.cardBorder,
                                   ),
                                   label: Text(
                                     s.label,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w700,
                                       color: PastelColors.ink,
@@ -572,7 +572,7 @@ class _BankNotifSheetBodyState extends State<_BankNotifSheetBody>
                               decoration: InputDecoration(
                                 hintText:
                                     'Contoh: Pembayaran QRIS di Indomaret Rp 48.500 berhasil...',
-                                hintStyle: const TextStyle(
+                                hintStyle: TextStyle(
                                   fontSize: 12.5,
                                   color: PastelColors.muted,
                                 ),
@@ -580,13 +580,13 @@ class _BankNotifSheetBodyState extends State<_BankNotifSheetBody>
                                 fillColor: PastelColors.creamBg,
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(14),
-                                  borderSide: const BorderSide(
+                                  borderSide: BorderSide(
                                     color: PastelColors.cardBorder,
                                   ),
                                 ),
                                 enabledBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(14),
-                                  borderSide: const BorderSide(
+                                  borderSide: BorderSide(
                                     color: PastelColors.cardBorder,
                                   ),
                                 ),
@@ -662,7 +662,7 @@ class _BankNotifSheetBodyState extends State<_BankNotifSheetBody>
                                               : _isAndroid
                                                   ? 'Belum aktif. Izinkan Akses Notifikasi agar CatatUang membaca notif bank secara otomatis.'
                                                   : 'Tersedia otomatis penuh saat dibuka di HP/Tablet Android.',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
                                         color: PastelColors.ink,
@@ -695,7 +695,7 @@ class _BankNotifSheetBodyState extends State<_BankNotifSheetBody>
                             SwitchListTile(
                               contentPadding: EdgeInsets.zero,
                               activeThumbColor: PastelColors.mintDeep,
-                              title: const Text(
+                              title: Text(
                                 'Auto-Catat Langsung (tanpa tinjau)',
                                 style: TextStyle(
                                   fontSize: 13,
@@ -703,7 +703,7 @@ class _BankNotifSheetBodyState extends State<_BankNotifSheetBody>
                                   color: PastelColors.ink,
                                 ),
                               ),
-                              subtitle: const Text(
+                              subtitle: Text(
                                 'Jika nonaktif, notif masuk ke Kotak Tinjau dulu supaya Anda bisa cek 1-tap.',
                                 style: TextStyle(
                                   fontSize: 11.5,
@@ -714,11 +714,11 @@ class _BankNotifSheetBodyState extends State<_BankNotifSheetBody>
                               onChanged: (v) =>
                                   widget.store.setAutoSaveBankNotifs(v),
                             ),
-                            const Divider(
+                            Divider(
                               height: 16,
                               color: PastelColors.cardBorder,
                             ),
-                            const Text(
+                            Text(
                               'Bank & Dompet Digital yang Diizinkan (Privat di Perangkat)',
                               style: TextStyle(
                                 fontSize: 12,
@@ -727,7 +727,7 @@ class _BankNotifSheetBodyState extends State<_BankNotifSheetBody>
                               ),
                             ),
                             const SizedBox(height: 4),
-                            const Text(
+                            Text(
                               'CatatUang hanya membaca notifikasi dari aplikasi yang dicentang di bawah (bukan WhatsApp/chat pribadi), dan kode OTP otomatis diabaikan.',
                               style: TextStyle(
                                 fontSize: 11.5,
@@ -785,7 +785,7 @@ class _BankNotifSheetBodyState extends State<_BankNotifSheetBody>
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             const SizedBox(height: 6),
-                            const Text(
+                            Text(
                               'iOS melarang aplikasi membaca notifikasi app lain secara langsung. Pakai 1 menit setup Apple Shortcuts agar email/SMS notifikasi bank langsung masuk ke CatatUang:',
                               style: TextStyle(
                                 fontSize: 12,
@@ -844,16 +844,16 @@ class _BankNotifSheetBodyState extends State<_BankNotifSheetBody>
                                     'Link Web PWA',
                                   ),
                                   style: OutlinedButton.styleFrom(
-                                    side: const BorderSide(
+                                    side: BorderSide(
                                       color: PastelColors.cardBorder,
                                     ),
                                   ),
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.link_rounded,
                                     size: 15,
                                     color: PastelColors.ink,
                                   ),
-                                  label: const Text(
+                                  label: Text(
                                     'Salin Link Web PWA',
                                     style: TextStyle(
                                       fontSize: 11.5,
@@ -902,7 +902,7 @@ class _SectionCard extends StatelessWidget {
       color: PastelColors.cardBg,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: PastelColors.cardBorder),
+        side: BorderSide(color: PastelColors.cardBorder),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -926,7 +926,7 @@ class _SectionCard extends StatelessWidget {
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w900,
                       color: PastelColors.ink,
@@ -978,7 +978,7 @@ class _StepLine extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 color: PastelColors.ink,
                 height: 1.35,

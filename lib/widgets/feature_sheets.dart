@@ -31,11 +31,11 @@ InputDecoration _pastelInput(String label, {String? hint, Widget? prefixIcon}) {
     fillColor: PastelColors.softSurface,
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: PastelColors.cardBorder),
+      borderSide: BorderSide(color: PastelColors.cardBorder),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: PastelColors.cardBorder),
+      borderSide: BorderSide(color: PastelColors.cardBorder),
     ),
   );
 }
@@ -53,7 +53,7 @@ Future<void> showWalletFormSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: Colors.white,
+    backgroundColor: PastelColors.cardBg,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
@@ -146,7 +146,7 @@ class _WalletFormBodyState extends State<_WalletFormBody> {
                     widget.existing == null
                         ? 'Tambah Dompet / Rekening'
                         : 'Ubah Dompet',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w900,
                       color: PastelColors.ink,
@@ -160,7 +160,7 @@ class _WalletFormBodyState extends State<_WalletFormBody> {
                       await widget.store.deleteWallet(widget.existing!.id);
                       if (context.mounted) Navigator.of(context).pop();
                     },
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.delete_outline_rounded,
                       color: PastelColors.expense,
                     ),
@@ -177,7 +177,7 @@ class _WalletFormBodyState extends State<_WalletFormBody> {
               ).copyWith(errorText: _error),
             ),
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'Jenis Sumber Dana',
               style: TextStyle(
                 fontSize: 12.5,
@@ -230,7 +230,7 @@ class _WalletFormBodyState extends State<_WalletFormBody> {
               decoration: _pastelInput(
                 'Saldo Awal (opsional)',
                 hint: '0',
-                prefixIcon: const Padding(
+                prefixIcon: Padding(
                   padding: EdgeInsets.only(left: 14, right: 6),
                   child: Text(
                     'Rp',
@@ -243,7 +243,7 @@ class _WalletFormBodyState extends State<_WalletFormBody> {
               ),
             ),
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'Warna Kartu',
               style: TextStyle(
                 fontSize: 12.5,
@@ -309,7 +309,7 @@ Future<void> showTransferSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: Colors.white,
+    backgroundColor: PastelColors.cardBg,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
@@ -381,7 +381,7 @@ class _TransferSheetBodyState extends State<_TransferSheetBody> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _sheetHandle(),
-            const Text(
+            Text(
               'Transfer Antar Dompet',
               style: TextStyle(
                 fontSize: 18,
@@ -390,12 +390,12 @@ class _TransferSheetBodyState extends State<_TransferSheetBody> {
               ),
             ),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'Pindah saldo antar rekening/e-wallet tanpa mengubah total pemasukan & pengeluaran.',
               style: TextStyle(fontSize: 12.5, color: PastelColors.muted),
             ),
             const SizedBox(height: 14),
-            const Text(
+            Text(
               'Dari Dompet',
               style: TextStyle(
                 fontSize: 12.5,
@@ -425,7 +425,7 @@ class _TransferSheetBodyState extends State<_TransferSheetBody> {
               }).toList(),
             ),
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'Ke Dompet',
               style: TextStyle(
                 fontSize: 12.5,
@@ -476,7 +476,7 @@ class _TransferSheetBodyState extends State<_TransferSheetBody> {
               decoration: _pastelInput(
                 'Nominal Transfer',
                 hint: '0',
-                prefixIcon: const Padding(
+                prefixIcon: Padding(
                   padding: EdgeInsets.only(left: 14, right: 6),
                   child: Text(
                     'Rp',
@@ -547,7 +547,7 @@ Future<void> showBudgetsSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: Colors.white,
+    backgroundColor: PastelColors.cardBg,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
@@ -614,7 +614,7 @@ class _BudgetsSheetBodyState extends State<_BudgetsSheetBody> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _sheetHandle(),
-                const Text(
+                Text(
                   'Anggaran Bulanan',
                   style: TextStyle(
                     fontSize: 18,
@@ -625,7 +625,7 @@ class _BudgetsSheetBodyState extends State<_BudgetsSheetBody> {
                 Text(
                   'Atur batas pengeluaran per kategori · ${IdFormatters.monthYear(widget.monthRef)}',
                   style:
-                      const TextStyle(fontSize: 12.5, color: PastelColors.muted),
+                      TextStyle(fontSize: 12.5, color: PastelColors.muted),
                 ),
                 const SizedBox(height: 14),
                 Wrap(
@@ -675,7 +675,7 @@ class _BudgetsSheetBodyState extends State<_BudgetsSheetBody> {
                         decoration: _pastelInput(
                           'Batas / Bulan',
                           hint: 'Contoh: 1.500.000',
-                          prefixIcon: const Padding(
+                          prefixIcon: Padding(
                             padding: EdgeInsets.only(left: 12, right: 4),
                             child: Text(
                               'Rp',
@@ -710,7 +710,7 @@ class _BudgetsSheetBodyState extends State<_BudgetsSheetBody> {
                 ),
                 const SizedBox(height: 16),
                 if (statuses.isEmpty)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.symmetric(vertical: 18),
                     child: Text(
                       'Belum ada batas anggaran. Pilih kategori di atas lalu isi batas maksimal bulanannya.',
@@ -748,7 +748,7 @@ class _BudgetsSheetBodyState extends State<_BudgetsSheetBody> {
                               Expanded(
                                 child: Text(
                                   st.category.label,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontWeight: FontWeight.w800,
                                     color: PastelColors.ink,
                                   ),
@@ -765,7 +765,7 @@ class _BudgetsSheetBodyState extends State<_BudgetsSheetBody> {
                                 visualDensity: VisualDensity.compact,
                                 onPressed: () =>
                                     widget.store.deleteBudget(st.budget.id),
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.delete_outline_rounded,
                                   size: 18,
                                   color: PastelColors.muted,
@@ -778,7 +778,7 @@ class _BudgetsSheetBodyState extends State<_BudgetsSheetBody> {
                             child: LinearProgressIndicator(
                               value: st.ratio.clamp(0.0, 1.0),
                               minHeight: 7,
-                              backgroundColor: Colors.white,
+                              backgroundColor: PastelColors.cardBg,
                               valueColor: AlwaysStoppedAnimation(barColor),
                             ),
                           ),
@@ -790,7 +790,7 @@ class _BudgetsSheetBodyState extends State<_BudgetsSheetBody> {
                                   'Terpakai ${IdFormatters.rupiah(st.spent)} / ${IdFormatters.rupiah(st.budget.monthlyLimit)}',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                     color: PastelColors.muted,
@@ -798,7 +798,7 @@ class _BudgetsSheetBodyState extends State<_BudgetsSheetBody> {
                                 ),
                               ),
                               if (st.isOverBudget)
-                                const Text(
+                                Text(
                                   'Melebihi batas!',
                                   style: TextStyle(
                                     fontSize: 11.5,
@@ -833,7 +833,7 @@ Future<void> showRecurringSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: Colors.white,
+    backgroundColor: PastelColors.cardBg,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
@@ -920,7 +920,7 @@ class _RecurringSheetBodyState extends State<_RecurringSheetBody> {
                 _sheetHandle(),
                 Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -1057,7 +1057,7 @@ class _RecurringSheetBodyState extends State<_RecurringSheetBody> {
                           const SizedBox(height: 8),
                           Text(
                             _error!,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               color: PastelColors.expense,
                               fontWeight: FontWeight.w700,
@@ -1078,7 +1078,7 @@ class _RecurringSheetBodyState extends State<_RecurringSheetBody> {
                 ],
                 const SizedBox(height: 14),
                 if (templates.isEmpty)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.symmetric(vertical: 20),
                     child: Text(
                       'Belum ada jadwal tagihan / transaksi rutin.',
@@ -1120,14 +1120,14 @@ class _RecurringSheetBodyState extends State<_RecurringSheetBody> {
                                   rec.title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontWeight: FontWeight.w800,
                                     color: PastelColors.ink,
                                   ),
                                 ),
                                 Text(
                                   'Tiap tgl ${rec.dayOfMonth} · ${IdFormatters.rupiah(rec.amount)}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     color: PastelColors.muted,
                                     fontWeight: FontWeight.w600,
@@ -1146,7 +1146,7 @@ class _RecurringSheetBodyState extends State<_RecurringSheetBody> {
                                 color: PastelColors.incomeSoft,
                                 borderRadius: BorderRadius.circular(99),
                               ),
-                              child: const Text(
+                              child: Text(
                                 'Sudah dicatat',
                                 style: TextStyle(
                                   fontSize: 11,
@@ -1179,7 +1179,7 @@ class _RecurringSheetBodyState extends State<_RecurringSheetBody> {
                             visualDensity: VisualDensity.compact,
                             onPressed: () =>
                                 widget.store.deleteRecurring(rec.id),
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.delete_outline_rounded,
                               size: 18,
                               color: PastelColors.muted,
@@ -1210,7 +1210,7 @@ Future<void> showCustomCategoriesSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: Colors.white,
+    backgroundColor: PastelColors.cardBg,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
@@ -1273,7 +1273,7 @@ class _CustomCategoriesBodyState extends State<_CustomCategoriesBody> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _sheetHandle(),
-                const Text(
+                Text(
                   'Kategori Kustom',
                   style: TextStyle(
                     fontSize: 18,
@@ -1281,7 +1281,7 @@ class _CustomCategoriesBodyState extends State<_CustomCategoriesBody> {
                     color: PastelColors.ink,
                   ),
                 ),
-                const Text(
+                Text(
                   'Buat kategori khusus keluarga (mis. Susu Anak, Skincare, Investasi).',
                   style: TextStyle(fontSize: 12.5, color: PastelColors.muted),
                 ),
@@ -1378,7 +1378,7 @@ class _CustomCategoriesBodyState extends State<_CustomCategoriesBody> {
                 ),
                 const SizedBox(height: 14),
                 if (customs.isEmpty)
-                  const Text(
+                  Text(
                     'Belum ada kategori kustom pada tipe ini.',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12.5, color: PastelColors.muted),
@@ -1431,7 +1431,7 @@ Future<void> showExportReportSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: Colors.white,
+    backgroundColor: PastelColors.cardBg,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
@@ -1443,7 +1443,7 @@ Future<void> showExportReportSheet(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _sheetHandle(),
-            const Text(
+            Text(
               'Ekspor Laporan Keuangan',
               style: TextStyle(
                 fontSize: 18,
@@ -1453,7 +1453,7 @@ Future<void> showExportReportSheet(
             ),
             Text(
               'Periode: $periodLabel (${transactions.length} transaksi)',
-              style: const TextStyle(fontSize: 12.5, color: PastelColors.muted),
+              style: TextStyle(fontSize: 12.5, color: PastelColors.muted),
             ),
             const SizedBox(height: 14),
             Container(
@@ -1465,7 +1465,7 @@ Future<void> showExportReportSheet(
               ),
               child: SelectableText(
                 summary,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   height: 1.45,
                   color: PastelColors.ink,

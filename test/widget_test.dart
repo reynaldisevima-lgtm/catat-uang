@@ -1,8 +1,10 @@
 import 'package:catat_uang/app.dart';
 import 'package:catat_uang/models/finance_models.dart';
 import 'package:catat_uang/state/finance_store.dart';
+import 'package:catat_uang/theme/pastel_theme.dart';
 import 'package:catat_uang/utils/bank_notif_parser.dart';
 import 'package:catat_uang/utils/formatters.dart';
+import 'package:catat_uang/utils/quick_input_parser.dart';
 import 'package:catat_uang/utils/receipt_parser.dart';
 import 'package:catat_uang/utils/report_exporter.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +14,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    IdFormatters.maskAmounts = false;
+    PastelColors.isDark = false;
   });
 
   group('IdFormatters', () {
@@ -448,6 +452,8 @@ Total Bayar    24.000
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
 
+      await tester.ensureVisible(find.text('Notif Bank'));
+      await tester.pump();
       await tester.tap(find.text('Notif Bank'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
@@ -470,6 +476,255 @@ Total Bayar    24.000
       expect(store.pendingBankNotifs, isEmpty);
       expect(store.transactions.length, 1);
       expect(store.transactions.first.amount, 1500000);
+    });
+  });
+
+  group('Smart 6 Features (v1.3)', () {
+    test('QuickInputParser parses casual Indonesian inputs accurately', () {
+      final now = DateTime(2026, 12, 15, 14, 0);
+      final wallets = [
+        WalletAccount(
+          id: 'w_cash',
+          name: 'Tunai',
+          kind: WalletKind.cash,
+          initialBalance: 0,
+          colorHex: '#0F9D8A',
+          iconId: 'cash',
+          createdAt: now,
+        ),
+        WalletAccount(
+          id: 'w_bca',
+          name: 'BCA Keluarga',
+          kind: WalletKind.bank,
+          initialBalance: 0,
+          colorHex: '#2563EB',
+          iconId: 'bank',
+          createdAt: now,
+        ),
+        WalletAccount(
+          id: 'w_gopay',
+          name: 'GoPay / QRIS',
+          kind: WalletKind.ewallet,
+          initialBalance: 0,
+          colorHex: '#7C3AED',
+          iconId: 'ewallet',
+          createdAt: now,
+        ),
+      ];
+
+      final r1 = QuickInputParser.parse(
+        'kopi kenangan 29rb gopay',
+        wallets: wallets,
+        now: now,
+      );
+      expect(r1, isNotNull);
+      expect(r1!.type, TransactionType.expense);
+      expect(r1.amount, 29000);
+      expect(r1.categoryId, 'makan');
+      expect(r1.walletId, 'w_gopay');
+      expect(r1.note.toLowerCase(), contains('kopi kenangan'));
+
+      final r2 = QuickInputParser.parse(
+        'bensin 35k tunai',
+        wallets: wallets,
+        now: now,
+      );
+      expect(r2, isNotNull);
+      expect(r2!.type, TransactionType.expense);
+      expect(r2.amount, 35000);
+      expect(r2.categoryId, 'transport');
+      expect(r2.walletId, 'w_cash');
+
+      final r3 = QuickInputParser.parse(
+        'gaji masuk 5,5jt bca',
+        wallets: wallets,
+        now: now,
+      );
+      expect(r3, isNotNull);
+      expect(r3!.type, TransactionType.income);
+      expect(r3.amount, 5500000);
+      expect(r3.categoryId, 'gaji');
+      expect(r3.walletId, 'w_bca');
+
+      final r4 = QuickInputParser.parse(
+        'listrik 250rb kemarin',
+        wallets: wallets,
+        now: now,
+      );
+      expect(r4, isNotNull);
+      expect(r4!.type, TransactionType.expense);
+      expect(r4.amount, 250000);
+      expect(r4.categoryId, 'tagihan');
+      expect(r4.date.day, 14);
+
+      final r5 = QuickInputParser.parse(
+        'makan siang 45.000',
+        wallets: wallets,
+        now: now,
+      );
+      expect(r5, isNotNull);
+      expect(r5!.amount, 45000);
+      expect(r5.categoryId, 'makan');
+
+      final r6 = QuickInputParser.parse(
+        'hanya teks tanpa angka',
+        wallets: wallets,
+        now: now,
+      );
+      expect(r6, isNull);
+    });
+
+    test('Sensor Saldo masking, PIN lock hash, and Dark Pastel theme persist',
+        () async {
+      final store = FinanceStore();
+      await store.load();
+
+      expect(IdFormatters.rupiah(125000), 'Rp 125.000');
+      await store.toggleHideAmounts();
+      expect(store.hideAmounts, isTrue);
+      expect(IdFormatters.rupiah(125000), 'Rp ••••••');
+      expect(IdFormatters.compactRupiah(125000), 'Rp •••');
+      expect(IdFormatters.rupiahRaw(125000), 'Rp 125.000');
+      expect(IdFormatters.digitsWithDots(125000), '125.000');
+
+      await store.setPin('1234');
+      expect(store.hasPin, isTrue);
+      expect(store.verifyPin('1234'), isTrue);
+      expect(store.verifyPin('9999'), isFalse);
+
+      await store.toggleDarkTheme();
+      expect(store.isDarkTheme, isTrue);
+      expect(PastelColors.isDark, isTrue);
+
+      final reloaded = FinanceStore();
+      await reloaded.load();
+      expect(reloaded.hideAmounts, isTrue);
+      expect(reloaded.hasPin, isTrue);
+      expect(reloaded.verifyPin('1234'), isTrue);
+      expect(reloaded.isDarkTheme, isTrue);
+
+      await reloaded.removePin();
+      expect(reloaded.hasPin, isFalse);
+    });
+
+    test('MonthlyInsight, Split Bill, Backup/Restore JSON, and UpcomingDueItems work',
+        () async {
+      final store = FinanceStore();
+      await store.load();
+      final now = DateTime(2026, 12, 20, 10, 0);
+
+      // Last month same period (Nov 1..20): expense 1.000.000
+      await store.addTransaction(
+        type: TransactionType.expense,
+        amount: 1000000,
+        categoryId: 'makan',
+        date: DateTime(2026, 11, 10),
+        note: 'Makan Nov',
+      );
+      // This month (Dec 1..20): income 5.000.000, expense 1.400.000
+      await store.addTransaction(
+        type: TransactionType.income,
+        amount: 5000000,
+        categoryId: 'gaji',
+        date: DateTime(2026, 12, 1),
+        note: 'Gaji Des',
+      );
+      await store.addTransaction(
+        type: TransactionType.expense,
+        amount: 1400000,
+        categoryId: 'makan',
+        date: DateTime(2026, 12, 12),
+        note: 'Makan Des',
+      );
+
+      final insight = store.monthlyInsight(now);
+      expect(insight.thisMonthIncome, 5000000);
+      expect(insight.thisMonthExpense, 1400000);
+      expect(insight.lastMonthSamePeriodExpense, 1000000);
+      expect(insight.changePct, closeTo(40.0, 0.01));
+      expect(insight.status, InsightStatus.boros); // +40% >= 25%
+      expect(insight.remainingDays, 12); // Dec 20..31 inclusive
+      expect(insight.safeDailyAllowance, (3600000 / 12).floor());
+      expect(insight.topCategoryChanges.first.category.id, 'makan');
+
+      // Split Bill -> 2 expense tx + 2 owedToMe debts
+      final beforeTx = store.transactions.length;
+      await store.addSplitBill(
+        description: 'Makan Sushi',
+        myShare: 100000,
+        friendShares: const [
+          SplitFriendShare(name: 'Budi', amount: 100000),
+          SplitFriendShare(name: 'Sari', amount: 100000),
+        ],
+        categoryId: 'makan',
+        walletId: store.defaultWalletId,
+        date: now,
+      );
+      expect(store.transactions.length, beforeTx + 2);
+      expect(store.debts.length, 2);
+      expect(store.totalRemainingOwedToMe, 200000);
+      expect(
+        store.debts.every((d) => d.type == DebtType.owedToMe),
+        isTrue,
+      );
+
+      // Upcoming due items within 3 days
+      await store.addRecurring(
+        title: 'Internet Rumah',
+        type: TransactionType.expense,
+        amount: 350000,
+        categoryId: 'tagihan',
+        walletId: store.defaultWalletId,
+        dayOfMonth: 22,
+      );
+      final dueSoon = store.upcomingDueItems(now: now, withinDays: 3);
+      expect(dueSoon.any((u) => u.title == 'Internet Rumah'), isTrue);
+
+      // Backup & Restore JSON round-trip
+      final backupJson = store.exportBackupJson();
+      await store.clearAllData();
+      expect(store.transactions, isEmpty);
+      expect(store.debts, isEmpty);
+
+      final summary = await store.importBackupJson(backupJson);
+      expect(summary.transactions, beforeTx + 2);
+      expect(summary.debts, 2);
+      expect(store.transactions.length, beforeTx + 2);
+      expect(store.totalRemainingOwedToMe, 200000);
+
+      expect(
+        () => store.importBackupJson('not json'),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
+    testWidgets('PIN lock screen unlocks app and Dark Pastel theme renders cleanly',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.reset);
+
+      final store = FinanceStore();
+      await store.load();
+      await store.setPin('4321');
+      await store.setDarkTheme(true);
+
+      await tester.pumpWidget(CatatUangApp(store: store));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.text('CatatUang Terkunci'), findsOneWidget);
+
+      // Enter PIN 4-3-2-1
+      for (final d in ['4', '3', '2', '1']) {
+        await tester.tap(find.text(d));
+        await tester.pump();
+      }
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text('CatatUang Terkunci'), findsNothing);
+      expect(find.text('CatatUang'), findsOneWidget);
+      expect(find.text('Jatah Harian Aman'), findsOneWidget);
     });
   });
 }

@@ -19,7 +19,7 @@ class ExpenseDonutChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (items.isEmpty || totalExpense <= 0) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.symmetric(vertical: 28),
         child: Center(
           child: Text(
@@ -50,7 +50,7 @@ class ExpenseDonutChart extends StatelessWidget {
                   Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text(
+                      Text(
                         'Total Keluar',
                         style: TextStyle(
                           fontSize: 12,
@@ -63,7 +63,7 @@ class ExpenseDonutChart extends StatelessWidget {
                         IdFormatters.compactRupiah(
                           (totalExpense * progress).round(),
                         ),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w800,
                           color: PastelColors.ink,
@@ -105,7 +105,7 @@ class ExpenseDonutChart extends StatelessWidget {
                           Expanded(
                             child: Text(
                               item.category.label,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w700,
                                 fontSize: 14,
                                 color: PastelColors.ink,
@@ -114,7 +114,7 @@ class ExpenseDonutChart extends StatelessWidget {
                           ),
                           Text(
                             IdFormatters.rupiah(item.total),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 13.5,
                               color: PastelColors.ink,
@@ -154,7 +154,7 @@ class ExpenseDonutChart extends StatelessWidget {
                             child: Text(
                               '${item.percentage.toStringAsFixed(0)}%',
                               textAlign: TextAlign.right,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 color: PastelColors.muted,
@@ -234,7 +234,7 @@ class WeeklyCashflowBarChart extends StatelessWidget {
     }
 
     if (maxVal == 0) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.symmetric(vertical: 28),
         child: Center(
           child: Text(
@@ -247,7 +247,7 @@ class WeeklyCashflowBarChart extends StatelessWidget {
 
     return Column(
       children: [
-        const Row(
+        Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
             _LegendDot(color: PastelColors.income, label: 'Pemasukan'),
@@ -290,7 +290,7 @@ class WeeklyCashflowBarChart extends StatelessWidget {
                     const SizedBox(height: 8),
                     Text(
                       IdFormatters.dayShort(p.date),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
                         color: PastelColors.ink,
@@ -298,7 +298,7 @@ class WeeklyCashflowBarChart extends StatelessWidget {
                     ),
                     Text(
                       '${p.date.day}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10.5,
                         color: PastelColors.muted,
                       ),
@@ -367,7 +367,7 @@ class _LegendDot extends StatelessWidget {
         const SizedBox(width: 6),
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
             color: PastelColors.muted,
             fontWeight: FontWeight.w700,

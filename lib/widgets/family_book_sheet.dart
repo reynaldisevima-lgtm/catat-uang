@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/finance_models.dart';
 import '../state/finance_store.dart';
+import '../theme/pastel_theme.dart';
 
 Future<void> showFamilyBookSheet(
   BuildContext context, {
@@ -11,7 +12,7 @@ Future<void> showFamilyBookSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: Colors.white,
+    backgroundColor: PastelColors.cardBg,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),

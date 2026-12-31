@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/finance_models.dart';
 import '../services/ios_native_bridge.dart';
+import '../theme/pastel_theme.dart';
 import '../utils/formatters.dart';
 import '../utils/receipt_parser.dart';
 
@@ -10,7 +11,7 @@ Future<ParsedReceipt?> showReceiptScannerSheet(BuildContext context) {
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: Colors.white,
+    backgroundColor: PastelColors.cardBg,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),

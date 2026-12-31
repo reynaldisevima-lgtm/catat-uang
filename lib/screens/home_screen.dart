@@ -5,11 +5,13 @@ import '../models/finance_models.dart';
 import '../state/finance_store.dart';
 import '../theme/pastel_theme.dart';
 import '../utils/formatters.dart';
+import '../utils/quick_input_parser.dart';
 import '../widgets/animated_icons.dart';
 import '../widgets/bank_notif_sheet.dart';
 import '../widgets/family_book_sheet.dart';
 import '../widgets/feature_sheets.dart';
 import '../widgets/receipt_scanner_sheet.dart';
+import '../widgets/smart_tools_sheets.dart';
 import '../widgets/transaction_sheet.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -33,12 +35,50 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _roleFilter;
   String? _walletFilter;
   final TextEditingController _searchCtrl = TextEditingController();
+  final TextEditingController _quickCtrl = TextEditingController();
   String _searchQuery = '';
 
   @override
   void dispose() {
     _searchCtrl.dispose();
+    _quickCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _submitQuickInput() async {
+    final text = _quickCtrl.text.trim();
+    if (text.isEmpty) return;
+    final parsed = QuickInputParser.parse(
+      text,
+      wallets: widget.store.wallets,
+      customCategories: widget.store.customCategories,
+    );
+    if (parsed == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Nominal belum terbaca. Contoh: "kopi 29rb gopay" atau "gaji 5,5jt bca".',
+          ),
+        ),
+      );
+      return;
+    }
+    HapticFeedback.lightImpact();
+    final saved = await showQuickInputConfirmSheet(
+      context,
+      store: widget.store,
+      parsed: parsed,
+    );
+    if (saved == true && mounted) {
+      _quickCtrl.clear();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Tercatat: ${parsed.note} (${IdFormatters.rupiah(parsed.amount)})',
+          ),
+        ),
+      );
+    }
   }
 
   void _stepDate(int delta) {
@@ -149,7 +189,7 @@ class _HomeScreenState extends State<HomeScreen> {
             pinned: true,
             backgroundColor: PastelColors.creamBg,
             surfaceTintColor: Colors.transparent,
-            title: const Text(
+            title: Text(
               'CatatUang',
               style: TextStyle(
                 fontWeight: FontWeight.w900,
@@ -159,6 +199,23 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             actions: [
+              IconButton(
+                tooltip: widget.store.hideAmounts
+                    ? 'Tampilkan Saldo'
+                    : 'Sensor Saldo',
+                onPressed: () {
+                  HapticFeedback.selectionClick();
+                  widget.store.toggleHideAmounts();
+                },
+                icon: Icon(
+                  widget.store.hideAmounts
+                      ? Icons.visibility_off_rounded
+                      : Icons.visibility_rounded,
+                  color: widget.store.hideAmounts
+                      ? PastelColors.mintDeep
+                      : PastelColors.muted,
+                ),
+              ),
               IconButton(
                 tooltip: 'Baca Nota',
                 onPressed: _scanReceiptFlow,
@@ -180,13 +237,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               PopupMenuButton<String>(
-                icon: const Icon(
+                icon: Icon(
                   Icons.more_horiz_rounded,
                   color: PastelColors.ink,
                 ),
                 onSelected: (val) async {
                   if (val == 'notifs') {
                     await showBankNotifSheet(context, store: widget.store);
+                  } else if (val == 'split_bill') {
+                    await showSplitBillSheet(context, store: widget.store);
                   } else if (val == 'transfer') {
                     await showTransferSheet(context, store: widget.store);
                   } else if (val == 'budgets') {
@@ -202,6 +261,17 @@ class _HomeScreenState extends State<HomeScreen> {
                       context,
                       store: widget.store,
                     );
+                  } else if (val == 'reminders') {
+                    await showReminderSettingsSheet(
+                      context,
+                      store: widget.store,
+                    );
+                  } else if (val == 'pin') {
+                    await showPinSettingsSheet(context, store: widget.store);
+                  } else if (val == 'theme') {
+                    await widget.store.toggleDarkTheme();
+                  } else if (val == 'backup') {
+                    await showBackupRestoreSheet(context, store: widget.store);
                   } else if (val == 'export') {
                     await showExportReportSheet(
                       context,
@@ -237,37 +307,66 @@ class _HomeScreenState extends State<HomeScreen> {
                     if (ok == true) await widget.store.clearAllData();
                   }
                 },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(
+                itemBuilder: (_) => [
+                  const PopupMenuItem(
                     value: 'notifs',
                     child: Text('Auto-Baca Notif Bank & E-Wallet'),
                   ),
-                  PopupMenuItem(
+                  const PopupMenuItem(
+                    value: 'split_bill',
+                    child: Text('Patungan / Split Bill'),
+                  ),
+                  const PopupMenuItem(
                     value: 'transfer',
                     child: Text('Transfer Antar Dompet'),
                   ),
-                  PopupMenuItem(
+                  const PopupMenuItem(
                     value: 'budgets',
                     child: Text('Anggaran Bulanan'),
                   ),
-                  PopupMenuItem(
+                  const PopupMenuItem(
                     value: 'recurring',
                     child: Text('Tagihan & Transaksi Rutin'),
                   ),
-                  PopupMenuItem(
+                  const PopupMenuItem(
                     value: 'categories',
                     child: Text('Kategori Kustom'),
                   ),
+                  const PopupMenuItem(
+                    value: 'reminders',
+                    child: Text('Pengingat Harian & Jatuh Tempo'),
+                  ),
+                  const PopupMenuDivider(),
                   PopupMenuItem(
+                    value: 'pin',
+                    child: Text(
+                      widget.store.hasPin
+                          ? 'Kunci PIN (Aktif)'
+                          : 'Pasang Kunci PIN',
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'theme',
+                    child: Text(
+                      widget.store.isDarkTheme
+                          ? 'Mode Terang (Pastel)'
+                          : 'Mode Gelap (Dark Pastel)',
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'backup',
+                    child: Text('Backup & Restore JSON'),
+                  ),
+                  const PopupMenuItem(
                     value: 'export',
                     child: Text('Ekspor Laporan (CSV / Ringkasan)'),
                   ),
-                  PopupMenuDivider(),
-                  PopupMenuItem(
+                  const PopupMenuDivider(),
+                  const PopupMenuItem(
                     value: 'sample',
                     child: Text('Isi Data Contoh'),
                   ),
-                  PopupMenuItem(
+                  const PopupMenuItem(
                     value: 'clear',
                     child: Text('Reset Semua Data'),
                   ),
@@ -325,14 +424,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                     '$bookTitle · ${widget.store.familyRole}',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w700,
                                       color: PastelColors.ink,
                                     ),
                                   ),
                                 ),
-                                const Icon(
+                                Icon(
                                   Icons.chevron_right_rounded,
                                   size: 18,
                                   color: PastelColors.muted,
@@ -359,7 +458,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   .withValues(alpha: 0.28),
                             ),
                           ),
-                          child: const Row(
+                          child: Row(
                             children: [
                               AnimatedScanReceiptIcon(size: 18),
                               SizedBox(width: 6),
@@ -383,7 +482,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
+                      gradient: LinearGradient(
                         colors: [
                           PastelColors.peachStart,
                           PastelColors.blushEnd,
@@ -415,7 +514,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
+                                  Text(
                                     'Total Saldo Bersih',
                                     style: TextStyle(
                                       color: PastelColors.muted,
@@ -426,7 +525,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   const SizedBox(height: 4),
                                   AnimatedBalanceText(
                                     amount: netBalance,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       color: PastelColors.ink,
                                       fontSize: 28,
                                       fontWeight: FontWeight.w900,
@@ -469,12 +568,85 @@ class _HomeScreenState extends State<HomeScreen> {
                       ],
                     ),
                   ),
+                  const SizedBox(height: 12),
+
+                  // 0.5 Catat Cepat (Smart Quick Input — ketik atau pakai mic keyboard)
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+                    decoration: BoxDecoration(
+                      color: PastelColors.cardBg,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: PastelColors.cardBorder),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: PastelColors.butterYellow,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(
+                            Icons.bolt_rounded,
+                            size: 18,
+                            color: Color(0xFFD97706),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: _quickCtrl,
+                            textInputAction: TextInputAction.done,
+                            onSubmitted: (_) => _submitQuickInput(),
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: PastelColors.ink,
+                            ),
+                            decoration: InputDecoration(
+                              isDense: true,
+                              border: InputBorder.none,
+                              hintText:
+                                  'Catat cepat: "kopi 29rb gopay" / mic keyboard',
+                              hintStyle: TextStyle(
+                                fontSize: 12.2,
+                                color: PastelColors.muted,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                        FilledButton(
+                          onPressed: _submitQuickInput,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: PastelColors.mintDeep,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            minimumSize: Size.zero,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: const Text(
+                            'Catat',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                   const SizedBox(height: 14),
 
                   // 1. Multi-Dompet / Sumber Dana strip
                   Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'Dompet & Rekening',
                           style: TextStyle(
@@ -580,7 +752,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         w.name,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w800,
                                           color: PastelColors.ink,
@@ -643,7 +815,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     '${pendingNotifs.length} Notif Bank terdeteksi',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w800,
                                       color: PastelColors.ink,
@@ -653,7 +825,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     '${pendingNotifs.first.sourceName} · ${pendingNotifs.first.type == TransactionType.income ? "+" : "-"}${IdFormatters.rupiah(pendingNotifs.first.amount)}',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w600,
                                       color: PastelColors.muted,
@@ -731,14 +903,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                     : 'Anggaran ${alertBudgets.first.category.label} sudah ${(alertBudgets.first.ratio * 100).toStringAsFixed(0)}% dari batas bulan ini.',
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w800,
                                   color: PastelColors.ink,
                                 ),
                               ),
                             ),
-                            const Icon(
+                            Icon(
                               Icons.chevron_right_rounded,
                               size: 18,
                               color: PastelColors.muted,
@@ -783,7 +955,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     '${unpaidRecurring.length} Rutin belum dicatat bulan ini',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w800,
                                       color: PastelColors.ink,
@@ -793,7 +965,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     '${unpaidRecurring.first.title} · ${IdFormatters.rupiah(unpaidRecurring.first.amount)}',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w600,
                                       color: PastelColors.muted,
@@ -875,7 +1047,15 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 10),
 
-                  // Quick Tools Row (Notif Bank, Anggaran, Rutin, Kategori, Ekspor)
+                  // Insight Harian Aman (compact card -> tap untuk detail Statistik)
+                  MonthlyInsightCard(
+                    insight: widget.store.monthlyInsight(now),
+                    compact: true,
+                    onTapDetail: () => widget.onJumpToTab(1),
+                  ),
+                  const SizedBox(height: 10),
+
+                  // Quick Tools Row (Notif Bank, Patungan, Anggaran, Rutin, Pengingat, Kategori, Ekspor)
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
@@ -887,6 +1067,16 @@ class _HomeScreenState extends State<HomeScreen> {
                               : 'Notif Bank',
                           color: const Color(0xFF0284C7),
                           onTap: () => showBankNotifSheet(
+                            context,
+                            store: widget.store,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _QuickToolPill(
+                          icon: Icons.receipt_long_rounded,
+                          label: 'Patungan',
+                          color: const Color(0xFFEA580C),
+                          onTap: () => showSplitBillSheet(
                             context,
                             store: widget.store,
                           ),
@@ -908,6 +1098,16 @@ class _HomeScreenState extends State<HomeScreen> {
                           label: 'Rutin',
                           color: const Color(0xFF7C3AED),
                           onTap: () => showRecurringSheet(
+                            context,
+                            store: widget.store,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _QuickToolPill(
+                          icon: Icons.alarm_rounded,
+                          label: 'Pengingat',
+                          color: const Color(0xFF0891B2),
+                          onTap: () => showReminderSettingsSheet(
                             context,
                             store: widget.store,
                           ),
@@ -986,7 +1186,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           Text(
                             _periodLabel(),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 14,
                               color: PastelColors.ink,
@@ -1008,11 +1208,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     onChanged: (v) => setState(() => _searchQuery = v),
                     decoration: InputDecoration(
                       hintText: 'Cari catatan, toko, kategori, dompet...',
-                      hintStyle: const TextStyle(
+                      hintStyle: TextStyle(
                         fontSize: 13,
                         color: PastelColors.muted,
                       ),
-                      prefixIcon: const Icon(
+                      prefixIcon: Icon(
                         Icons.search_rounded,
                         size: 20,
                         color: PastelColors.muted,
@@ -1036,12 +1236,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(16),
                         borderSide:
-                            const BorderSide(color: PastelColors.cardBorder),
+                            BorderSide(color: PastelColors.cardBorder),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(16),
                         borderSide:
-                            const BorderSide(color: PastelColors.cardBorder),
+                            BorderSide(color: PastelColors.cardBorder),
                       ),
                     ),
                   ),
@@ -1120,7 +1320,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     const AnimatedPastelMascot(size: 76),
                     const SizedBox(height: 12),
-                    const Text(
+                    Text(
                       'Belum ada transaksi',
                       style: TextStyle(
                         fontSize: 16,
@@ -1129,7 +1329,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       'Tekan + Catat atau Baca Nota untuk mulai mencatat pemasukan & pengeluaran bersama.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: PastelColors.muted, height: 1.4),
@@ -1182,7 +1382,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   IdFormatters.groupDateLabel(groupDate),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w800,
                                     color: PastelColors.muted,
@@ -1279,7 +1479,7 @@ class _QuickToolPill extends StatelessWidget {
             const SizedBox(width: 6),
             Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w800,
                 color: PastelColors.ink,
@@ -1335,7 +1535,7 @@ class _HeroMiniStat extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     color: PastelColors.muted,
                     fontWeight: FontWeight.w600,
@@ -1406,7 +1606,7 @@ class _QuickSummaryCard extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 color: PastelColors.muted,
                 fontWeight: FontWeight.w700,
@@ -1417,7 +1617,7 @@ class _QuickSummaryCard extends StatelessWidget {
               value,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w900,
                 color: PastelColors.ink,
@@ -1520,22 +1720,22 @@ class _TransactionRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 2,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Flexible(
-                        child: Text(
-                          cat.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 14.5,
-                            color: PastelColors.ink,
-                          ),
+                      Text(
+                        cat.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14.5,
+                          color: PastelColors.ink,
                         ),
                       ),
-                      if (showRoleBadge) ...[
-                        const SizedBox(width: 6),
+                      if (showRoleBadge)
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 7,
@@ -1554,7 +1754,6 @@ class _TransactionRow extends StatelessWidget {
                             ),
                           ),
                         ),
-                      ],
                     ],
                   ),
                   if (subtitleParts.isNotEmpty) ...[
@@ -1563,7 +1762,7 @@ class _TransactionRow extends StatelessWidget {
                       subtitleParts.join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         color: PastelColors.muted,
                       ),
@@ -1582,7 +1781,7 @@ class _TransactionRow extends StatelessWidget {
                     ),
               style: TextStyle(
                 fontWeight: FontWeight.w800,
-                fontSize: 14,
+                fontSize: 13.5,
                 color: isTransfer
                     ? const Color(0xFF0284C7)
                     : isIncome
@@ -1598,6 +1797,8 @@ class _TransactionRow extends StatelessWidget {
               ),
               onPressed: onDelete,
               tooltip: 'Hapus',
+              padding: const EdgeInsets.all(4),
+              constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
               visualDensity: VisualDensity.compact,
             ),
           ],

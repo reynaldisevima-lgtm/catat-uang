@@ -11,6 +11,7 @@ import 'theme/pastel_theme.dart';
 import 'widgets/animated_icons.dart';
 import 'widgets/debt_sheets.dart';
 import 'widgets/savings_sheets.dart';
+import 'widgets/smart_tools_sheets.dart';
 import 'widgets/transaction_sheet.dart';
 
 class CatatUangApp extends StatefulWidget {
@@ -49,40 +50,50 @@ class _CatatUangAppState extends State<CatatUangApp> {
 
   @override
   Widget build(BuildContext context) {
-    final baseTheme = ThemeData(
-      useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: PastelColors.mintPrimary,
-        brightness: Brightness.light,
-        surface: PastelColors.cardBg,
-      ),
-      scaffoldBackgroundColor: PastelColors.creamBg,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: PastelColors.creamBg,
-        foregroundColor: PastelColors.ink,
-        elevation: 0,
-        centerTitle: false,
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: PastelColors.cardBg,
-        indicatorColor: PastelColors.mintSoft,
-        surfaceTintColor: Colors.transparent,
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return TextStyle(
-            fontSize: 11.5,
-            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-            color: selected ? PastelColors.mintDeep : PastelColors.muted,
-          );
-        }),
-      ),
-    );
+    return ListenableBuilder(
+      listenable: _store,
+      builder: (context, _) {
+        final isDark = _store.isDarkTheme;
+        PastelColors.isDark = isDark;
+        final baseTheme = ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: PastelColors.mintPrimary,
+            brightness: isDark ? Brightness.dark : Brightness.light,
+            surface: PastelColors.cardBg,
+          ),
+          scaffoldBackgroundColor: PastelColors.creamBg,
+          appBarTheme: AppBarTheme(
+            backgroundColor: PastelColors.creamBg,
+            foregroundColor: PastelColors.ink,
+            elevation: 0,
+            centerTitle: false,
+          ),
+          navigationBarTheme: NavigationBarThemeData(
+            backgroundColor: PastelColors.cardBg,
+            indicatorColor: PastelColors.mintSoft,
+            surfaceTintColor: Colors.transparent,
+            labelTextStyle: WidgetStateProperty.resolveWith((states) {
+              final selected = states.contains(WidgetState.selected);
+              return TextStyle(
+                fontSize: 11.5,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                color: selected ? PastelColors.mintDeep : PastelColors.muted,
+              );
+            }),
+          ),
+        );
 
-    return MaterialApp(
-      title: 'CatatUang',
-      debugShowCheckedModeBanner: false,
-      theme: baseTheme,
-      home: _MainShell(store: _store),
+        return MaterialApp(
+          title: 'CatatUang',
+          debugShowCheckedModeBanner: false,
+          theme: baseTheme,
+          home: KeyedSubtree(
+            key: ValueKey<bool>(isDark),
+            child: _MainShell(store: _store),
+          ),
+        );
+      },
     );
   }
 }
@@ -98,6 +109,9 @@ class _MainShell extends StatefulWidget {
 
 class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
   int _tabIndex = 0;
+  bool _pinCheckedOnce = false;
+  bool _isLocked = false;
+  DateTime? _backgroundedAt;
 
   @override
   void initState() {
@@ -120,8 +134,18 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _backgroundedAt = DateTime.now();
+    } else if (state == AppLifecycleState.resumed) {
       widget.store.syncNativeBankNotifs();
+      if (widget.store.hasPin && _backgroundedAt != null) {
+        final elapsed = DateTime.now().difference(_backgroundedAt!).inSeconds;
+        if (elapsed >= 60 && mounted) {
+          setState(() => _isLocked = true);
+        }
+      }
+      _backgroundedAt = null;
     }
   }
 
@@ -179,6 +203,20 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
           );
         }
 
+        if (!_pinCheckedOnce) {
+          _pinCheckedOnce = true;
+          if (widget.store.hasPin) {
+            _isLocked = true;
+          }
+        }
+
+        if (_isLocked && widget.store.hasPin) {
+          return PinLockOverlay(
+            store: widget.store,
+            onUnlocked: () => setState(() => _isLocked = false),
+          );
+        }
+
         final pages = IndexedStack(
           index: _tabIndex,
           children: [
@@ -231,7 +269,7 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
                           selected: false,
                           activeColor: PastelColors.mintDeep,
                         ),
-                        selectedIcon: const BouncyNavIcon(
+                        selectedIcon: BouncyNavIcon(
                           icon: Icons.account_balance_wallet_rounded,
                           selected: true,
                           activeColor: PastelColors.mintDeep,
@@ -270,7 +308,7 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
                           selected: false,
                           activeColor: PastelColors.savings,
                         ),
-                        selectedIcon: const BouncyNavIcon(
+                        selectedIcon: BouncyNavIcon(
                           icon: Icons.savings_rounded,
                           selected: true,
                           activeColor: PastelColors.savings,
@@ -279,7 +317,7 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
                       ),
                     ],
                   ),
-                  const VerticalDivider(
+                  VerticalDivider(
                     width: 1,
                     color: PastelColors.cardBorder,
                   ),
@@ -301,7 +339,7 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
           body: pages,
           floatingActionButton: fab,
           bottomNavigationBar: Container(
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               border: Border(
                 top: BorderSide(color: PastelColors.cardBorder, width: 1),
               ),
@@ -309,7 +347,7 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
             child: NavigationBar(
               selectedIndex: _tabIndex,
               onDestinationSelected: _selectTab,
-              destinations: const [
+              destinations: [
                 NavigationDestination(
                   icon: BouncyNavIcon(
                     icon: Icons.account_balance_wallet_outlined,

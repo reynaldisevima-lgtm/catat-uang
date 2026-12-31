@@ -73,17 +73,17 @@ class ReportExporter {
 
     final buf = StringBuffer()
       ..writeln('=== LAPORAN CATATUANG ($periodLabel) ===')
-      ..writeln('Total Saldo Bersih : ${IdFormatters.rupiah(store.totalBalance)}')
-      ..writeln('Pemasukan          : ${IdFormatters.rupiah(inc)}')
-      ..writeln('Pengeluaran        : ${IdFormatters.rupiah(exp)}')
-      ..writeln('Selisih Arus Kas   : ${IdFormatters.rupiah(net, showSign: true)}')
+      ..writeln('Total Saldo Bersih : ${IdFormatters.rupiahRaw(store.totalBalance)}')
+      ..writeln('Pemasukan          : ${IdFormatters.rupiahRaw(inc)}')
+      ..writeln('Pengeluaran        : ${IdFormatters.rupiahRaw(exp)}')
+      ..writeln('Selisih Arus Kas   : ${IdFormatters.rupiahRaw(net, showSign: true)}')
       ..writeln('Jumlah Transaksi   : ${transactions.length}');
 
     if (splits.isNotEmpty) {
       buf.writeln('\n--- Ringkasan Suami–Istri ---');
       for (final s in splits) {
         buf.writeln(
-          '• ${s.role}: Masuk ${IdFormatters.rupiah(s.income)} | Keluar ${IdFormatters.rupiah(s.expense)} (${s.transactionCount}x)',
+          '• ${s.role}: Masuk ${IdFormatters.rupiahRaw(s.income)} | Keluar ${IdFormatters.rupiahRaw(s.expense)} (${s.transactionCount}x)',
         );
       }
     }
@@ -93,7 +93,7 @@ class ReportExporter {
       buf.writeln('\n--- Pengeluaran per Kategori ---');
       for (final b in breakdown) {
         buf.writeln(
-          '• ${b.category.label}: ${IdFormatters.rupiah(b.total)} (${b.percentage.toStringAsFixed(0)}%)',
+          '• ${b.category.label}: ${IdFormatters.rupiahRaw(b.total)} (${b.percentage.toStringAsFixed(0)}%)',
         );
       }
     }
@@ -101,7 +101,7 @@ class ReportExporter {
     buf.writeln('\n--- Saldo Dompet ---');
     for (final w in store.wallets) {
       buf.writeln(
-        '• ${w.name} (${w.kindLabel}): ${IdFormatters.rupiah(store.walletBalance(w.id))}',
+        '• ${w.name} (${w.kindLabel}): ${IdFormatters.rupiahRaw(store.walletBalance(w.id))}',
       );
     }
 

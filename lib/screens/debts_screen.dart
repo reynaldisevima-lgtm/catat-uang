@@ -54,7 +54,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
 
     return CustomScrollView(
       slivers: [
-        const SliverAppBar(
+        SliverAppBar(
           pinned: true,
           backgroundColor: PastelColors.creamBg,
           surfaceTintColor: Colors.transparent,
@@ -147,7 +147,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
           ),
         ),
         if (debts.isEmpty)
-          const SliverFillRemaining(
+          SliverFillRemaining(
             hasScrollBody: false,
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: 28, vertical: 32),
@@ -228,7 +228,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
                                     Expanded(
                                       child: Text(
                                         d.personName,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontWeight: FontWeight.w800,
                                           fontSize: 15.5,
                                           color: PastelColors.ink,
@@ -265,7 +265,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
                                   const SizedBox(height: 2),
                                   Text(
                                     d.note,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12.5,
                                       color: PastelColors.muted,
                                     ),
@@ -283,7 +283,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
+                              Text(
                                 'Sisa Tagihan',
                                 style: TextStyle(
                                   fontSize: 11.5,
@@ -303,7 +303,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              const Text(
+                              Text(
                                 'Total Awal',
                                 style: TextStyle(
                                   fontSize: 11.5,
@@ -312,7 +312,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
                               ),
                               Text(
                                 IdFormatters.rupiah(d.totalAmount),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w700,
                                   color: PastelColors.ink,
@@ -349,7 +349,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
                               'Terbayar ${(d.progress * 100).toStringAsFixed(0)}% (${IdFormatters.compactRupiah(d.paidAmount)})',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 color: PastelColors.muted,
                                 fontWeight: FontWeight.w600,
@@ -457,7 +457,7 @@ class _DebtSummaryCard extends StatelessWidget {
         children: [
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w800,
               color: PastelColors.ink,
@@ -465,7 +465,7 @@ class _DebtSummaryCard extends StatelessWidget {
           ),
           Text(
             subtitle,
-            style: const TextStyle(fontSize: 11, color: PastelColors.muted),
+            style: TextStyle(fontSize: 11, color: PastelColors.muted),
           ),
           const SizedBox(height: 8),
           Text(

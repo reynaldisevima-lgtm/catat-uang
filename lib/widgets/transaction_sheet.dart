@@ -6,6 +6,7 @@ import '../state/finance_store.dart';
 import '../theme/pastel_theme.dart';
 import '../utils/bank_notif_parser.dart';
 import '../utils/formatters.dart';
+import '../utils/quick_input_parser.dart';
 import '../utils/receipt_parser.dart';
 import 'feature_sheets.dart';
 import 'receipt_scanner_sheet.dart';
@@ -16,12 +17,13 @@ Future<bool?> showTransactionSheet(
   FinanceTransaction? existing,
   ParsedReceipt? prefillReceipt,
   CapturedBankNotif? prefillBankNotif,
+  QuickInputResult? prefillQuickInput,
 }) {
   return showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: Colors.white,
+    backgroundColor: PastelColors.cardBg,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
@@ -30,6 +32,7 @@ Future<bool?> showTransactionSheet(
       existing: existing,
       prefillReceipt: prefillReceipt,
       prefillBankNotif: prefillBankNotif,
+      prefillQuickInput: prefillQuickInput,
     ),
   );
 }
@@ -40,12 +43,14 @@ class _TransactionSheetBody extends StatefulWidget {
     this.existing,
     this.prefillReceipt,
     this.prefillBankNotif,
+    this.prefillQuickInput,
   });
 
   final FinanceStore store;
   final FinanceTransaction? existing;
   final ParsedReceipt? prefillReceipt;
   final CapturedBankNotif? prefillBankNotif;
+  final QuickInputResult? prefillQuickInput;
 
   @override
   State<_TransactionSheetBody> createState() => _TransactionSheetBodyState();
@@ -70,11 +75,13 @@ class _TransactionSheetBodyState extends State<_TransactionSheetBody> {
     final tx = widget.existing;
     final receipt = widget.prefillReceipt;
     final notif = widget.prefillBankNotif;
+    final quick = widget.prefillQuickInput;
     final wallets = widget.store.wallets;
 
-    _type = tx?.type ?? notif?.type ?? TransactionType.expense;
+    _type = tx?.type ?? notif?.type ?? quick?.type ?? TransactionType.expense;
     _categoryId = tx?.categoryId ??
         notif?.categoryId ??
+        quick?.categoryId ??
         receipt?.suggestedCategoryId ??
         widget.store.categoriesForType(_type).first.id;
     _walletId = tx?.walletId.isNotEmpty == true
@@ -82,20 +89,29 @@ class _TransactionSheetBodyState extends State<_TransactionSheetBody> {
         : (notif?.walletId.isNotEmpty == true &&
                 wallets.any((w) => w.id == notif!.walletId)
             ? notif!.walletId
-            : wallets.first.id);
+            : (quick?.walletId.isNotEmpty == true &&
+                    wallets.any((w) => w.id == quick!.walletId)
+                ? quick!.walletId
+                : wallets.first.id));
     _toWalletId = tx?.toWalletId.isNotEmpty == true
         ? tx!.toWalletId
         : (wallets.length > 1 ? wallets[1].id : wallets.first.id);
-    _date = tx?.date ?? notif?.timestamp ?? receipt?.date ?? DateTime.now();
+    _date = tx?.date ??
+        notif?.timestamp ??
+        quick?.date ??
+        receipt?.date ??
+        DateTime.now();
     _merchant = tx?.merchant ?? notif?.merchant ?? receipt?.merchant ?? '';
 
-    final initialAmount = tx?.amount ?? notif?.amount ?? receipt?.amount ?? 0;
+    final initialAmount =
+        tx?.amount ?? notif?.amount ?? quick?.amount ?? receipt?.amount ?? 0;
     _amountCtrl = TextEditingController(
       text: initialAmount > 0 ? IdFormatters.digitsWithDots(initialAmount) : '',
     );
     _noteCtrl = TextEditingController(
       text: tx?.note ??
           notif?.note ??
+          quick?.note ??
           (receipt?.merchant != null ? '${receipt!.merchant} (Baca Nota)' : ''),
     );
   }
@@ -261,7 +277,7 @@ class _TransactionSheetBodyState extends State<_TransactionSheetBody> {
                         widget.existing == null
                             ? 'Catat Transaksi Harian'
                             : 'Ubah Transaksi',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w900,
                           color: PastelColors.ink,
@@ -322,13 +338,13 @@ class _TransactionSheetBodyState extends State<_TransactionSheetBody> {
                     FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
                   ],
                   onChanged: _onAmountChanged,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w900,
                     color: PastelColors.ink,
                   ),
                   decoration: InputDecoration(
-                    prefixIcon: const Padding(
+                    prefixIcon: Padding(
                       padding: EdgeInsets.only(left: 16, right: 6),
                       child: Text(
                         'Rp',
@@ -350,12 +366,12 @@ class _TransactionSheetBodyState extends State<_TransactionSheetBody> {
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
                       borderSide:
-                          const BorderSide(color: PastelColors.cardBorder),
+                          BorderSide(color: PastelColors.cardBorder),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
                       borderSide:
-                          const BorderSide(color: PastelColors.cardBorder),
+                          BorderSide(color: PastelColors.cardBorder),
                     ),
                   ),
                 ),
@@ -375,7 +391,7 @@ class _TransactionSheetBodyState extends State<_TransactionSheetBody> {
                             ),
                           ),
                           backgroundColor: PastelColors.softSurface,
-                          side: const BorderSide(color: PastelColors.cardBorder),
+                          side: BorderSide(color: PastelColors.cardBorder),
                           onPressed: () {
                             final formatted = IdFormatters.digitsWithDots(val);
                             _amountCtrl.value = TextEditingValue(
@@ -396,7 +412,7 @@ class _TransactionSheetBodyState extends State<_TransactionSheetBody> {
                   _type == TransactionType.transfer
                       ? 'Dari Dompet'
                       : 'Sumber Dompet',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
                     color: PastelColors.muted,
@@ -433,7 +449,7 @@ class _TransactionSheetBodyState extends State<_TransactionSheetBody> {
                 ),
                 if (_type == TransactionType.transfer) ...[
                   const SizedBox(height: 12),
-                  const Text(
+                  Text(
                     'Ke Dompet Tujuan',
                     style: TextStyle(
                       fontSize: 13,
@@ -475,7 +491,7 @@ class _TransactionSheetBodyState extends State<_TransactionSheetBody> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
+                      Text(
                         'Kategori',
                         style: TextStyle(
                           fontSize: 13,
@@ -543,7 +559,7 @@ class _TransactionSheetBodyState extends State<_TransactionSheetBody> {
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    side: const BorderSide(color: PastelColors.cardBorder),
+                    side: BorderSide(color: PastelColors.cardBorder),
                     foregroundColor: PastelColors.ink,
                   ),
                 ),
@@ -559,12 +575,12 @@ class _TransactionSheetBodyState extends State<_TransactionSheetBody> {
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
                       borderSide:
-                          const BorderSide(color: PastelColors.cardBorder),
+                          BorderSide(color: PastelColors.cardBorder),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
                       borderSide:
-                          const BorderSide(color: PastelColors.cardBorder),
+                          BorderSide(color: PastelColors.cardBorder),
                     ),
                   ),
                 ),

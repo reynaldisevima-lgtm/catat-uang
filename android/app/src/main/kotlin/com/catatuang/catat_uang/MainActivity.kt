@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.provider.Settings
@@ -27,12 +28,14 @@ class MainActivity : FlutterActivity() {
         private const val REQ_CAMERA_PERMISSION = 4001
         private const val REQ_CAMERA_CAPTURE = 4002
         private const val REQ_GALLERY_PICK = 4003
+        private const val REQ_NOTIF_PERMISSION = 4004
     }
 
     private var methodChannel: MethodChannel? = null
     private var pendingReceiptResult: MethodChannel.Result? = null
     private var pendingPhotoUri: Uri? = null
     private var pendingAuthResult: MethodChannel.Result? = null
+    private var pendingNotifPermResult: MethodChannel.Result? = null
     private var pendingAuthScheme: String = "catatuang"
     private var awaitingBrowserReturn: Boolean = false
 
@@ -111,6 +114,53 @@ class MainActivity : FlutterActivity() {
                 BankNotificationListenerService.setAllowedPackages(applicationContext, list.toSet())
                 result.success(true)
             }
+            "requestReminderPermission" -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    val granted = ContextCompat.checkSelfPermission(
+                        this,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (granted) {
+                        result.success(true)
+                    } else {
+                        pendingNotifPermResult?.success(false)
+                        pendingNotifPermResult = result
+                        ActivityCompat.requestPermissions(
+                            this,
+                            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                            REQ_NOTIF_PERMISSION
+                        )
+                    }
+                } else {
+                    result.success(true)
+                }
+            }
+            "scheduleDailyReminder" -> {
+                val enabled = call.argument<Boolean>("enabled") ?: false
+                val hour = call.argument<Int>("hour") ?: 20
+                val minute = call.argument<Int>("minute") ?: 0
+                val title = call.argument<String>("title") ?: "CatatUang"
+                val body = call.argument<String>("body") ?: "Sudah catat transaksi hari ini?"
+                ReminderScheduler.scheduleDaily(
+                    context = applicationContext,
+                    enabled = enabled,
+                    hour = hour,
+                    minute = minute,
+                    title = title,
+                    body = body
+                )
+                result.success(true)
+            }
+            "scheduleOneShotReminders" -> {
+                @Suppress("UNCHECKED_CAST")
+                val rawItems = call.argument<List<Map<String, Any?>>>("items") ?: emptyList()
+                ReminderScheduler.scheduleOneShots(applicationContext, rawItems)
+                result.success(true)
+            }
+            "cancelAllReminders" -> {
+                ReminderScheduler.cancelAll(applicationContext)
+                result.success(true)
+            }
             else -> result.notImplemented()
         }
     }
@@ -178,6 +228,11 @@ class MainActivity : FlutterActivity() {
                 )
                 pendingReceiptResult = null
             }
+        } else if (requestCode == REQ_NOTIF_PERMISSION) {
+            val granted = grantResults.isNotEmpty() &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED
+            pendingNotifPermResult?.success(granted)
+            pendingNotifPermResult = null
         }
     }
 

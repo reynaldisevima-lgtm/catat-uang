@@ -39,8 +39,18 @@ class IdFormatters {
     'Min',
   ];
 
+  /// When true, all rupiah() and compactRupiah() outputs are masked for privacy.
+  static bool maskAmounts = false;
+
   /// Formats integer rupiah amount, e.g. 1250000 -> "Rp 1.250.000".
+  /// Respects [maskAmounts] (Sensor Saldo).
   static String rupiah(int amount, {bool showSign = false}) {
+    if (maskAmounts) return 'Rp ••••••';
+    return rupiahRaw(amount, showSign: showSign);
+  }
+
+  /// Unmasked rupiah formatter (used for exports and clipboard summaries).
+  static String rupiahRaw(int amount, {bool showSign = false}) {
     final isNegative = amount < 0;
     final absVal = amount.abs().toString();
     final buffer = StringBuffer();
@@ -59,6 +69,7 @@ class IdFormatters {
 
   /// Compact rupiah for chart labels, e.g. 1500000 -> "1,5 jt".
   static String compactRupiah(int amount) {
+    if (maskAmounts) return 'Rp •••';
     final absVal = amount.abs();
     final sign = amount < 0 ? '-' : '';
     if (absVal >= 1000000000) {

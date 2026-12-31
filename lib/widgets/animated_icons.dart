@@ -13,18 +13,19 @@ class BouncyNavIcon extends StatelessWidget {
     required this.icon,
     required this.selected,
     required this.activeColor,
-    this.inactiveColor = PastelColors.muted,
+    this.inactiveColor,
     this.size = 24,
   });
 
   final IconData icon;
   final bool selected;
   final Color activeColor;
-  final Color inactiveColor;
+  final Color? inactiveColor;
   final double size;
 
   @override
   Widget build(BuildContext context) {
+    final resolvedInactive = inactiveColor ?? PastelColors.muted;
     return TweenAnimationBuilder<double>(
       key: ValueKey<bool>(selected),
       tween: Tween<double>(begin: selected ? 0.72 : 1.0, end: selected ? 1.12 : 1.0),
@@ -38,7 +39,7 @@ class BouncyNavIcon extends StatelessWidget {
             child: Icon(
               icon,
               size: size,
-              color: selected ? activeColor : inactiveColor,
+              color: selected ? activeColor : resolvedInactive,
             ),
           ),
         );
@@ -52,12 +53,12 @@ class AnimatedScanReceiptIcon extends StatefulWidget {
   const AnimatedScanReceiptIcon({
     super.key,
     this.size = 22,
-    this.color = PastelColors.mintDeep,
+    this.color,
     this.beamColor = const Color(0xFF14B8A6),
   });
 
   final double size;
-  final Color color;
+  final Color? color;
   final Color beamColor;
 
   @override
@@ -86,6 +87,7 @@ class _AnimatedScanReceiptIconState extends State<AnimatedScanReceiptIcon>
 
   @override
   Widget build(BuildContext context) {
+    final resolvedColor = widget.color ?? PastelColors.mintDeep;
     return SizedBox(
       width: widget.size,
       height: widget.size,
@@ -100,7 +102,7 @@ class _AnimatedScanReceiptIconState extends State<AnimatedScanReceiptIcon>
               Icon(
                 Icons.receipt_long_rounded,
                 size: widget.size,
-                color: widget.color,
+                color: resolvedColor,
               ),
               Positioned(
                 top: dy,
@@ -143,6 +145,12 @@ class AnimatedBalanceText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (IdFormatters.maskAmounts) {
+      return Text(
+        IdFormatters.rupiah(amount, showSign: showSign),
+        style: style,
+      );
+    }
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(end: amount.toDouble()),
       duration: const Duration(milliseconds: 620),

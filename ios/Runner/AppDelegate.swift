@@ -1,6 +1,7 @@
 import AuthenticationServices
 import Flutter
 import UIKit
+import UserNotifications
 import Vision
 
 enum CatatUangNotifInbox {
@@ -146,8 +147,92 @@ final class CatatUangNativeBridge: NSObject,
       result(true)
     case "setAllowedBankPackages":
       result(true)
+    case "requestReminderPermission":
+      UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+        DispatchQueue.main.async {
+          result(granted)
+        }
+      }
+    case "scheduleDailyReminder":
+      let args = call.arguments as? [String: Any]
+      let enabled = (args?["enabled"] as? Bool) ?? false
+      let hour = (args?["hour"] as? Int) ?? 20
+      let minute = (args?["minute"] as? Int) ?? 0
+      let title = (args?["title"] as? String) ?? "CatatUang"
+      let body = (args?["body"] as? String) ?? "Sudah catat transaksi hari ini?"
+      scheduleDailyReminder(enabled: enabled, hour: hour, minute: minute, title: title, body: body)
+      result(true)
+    case "scheduleOneShotReminders":
+      let args = call.arguments as? [String: Any]
+      let items = (args?["items"] as? [[String: Any]]) ?? []
+      scheduleOneShotReminders(items: items)
+      result(true)
+    case "cancelAllReminders":
+      cancelAllReminders()
+      result(true)
     default:
       result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func scheduleDailyReminder(enabled: Bool, hour: Int, minute: Int, title: String, body: String) {
+    let center = UNUserNotificationCenter.current()
+    let dailyId = "catatuang_daily_reminder"
+    center.removePendingNotificationRequests(withIdentifiers: [dailyId])
+    guard enabled else { return }
+
+    let content = UNMutableNotificationContent()
+    content.title = title
+    content.body = body
+    content.sound = .default
+
+    var comps = DateComponents()
+    comps.hour = max(0, min(23, hour))
+    comps.minute = max(0, min(59, minute))
+    let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: true)
+    let req = UNNotificationRequest(identifier: dailyId, content: content, trigger: trigger)
+    center.add(req)
+  }
+
+  private func scheduleOneShotReminders(items: [[String: Any]]) {
+    let center = UNUserNotificationCenter.current()
+    center.getPendingNotificationRequests { pending in
+      let oldIds = pending.map { $0.identifier }.filter { $0.hasPrefix("catatuang_due_") }
+      if !oldIds.isEmpty {
+        center.removePendingNotificationRequests(withIdentifiers: oldIds)
+      }
+      let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+      for item in items.prefix(40) {
+        guard let triggerMs = (item["triggerEpochMs"] as? NSNumber)?.int64Value,
+              triggerMs > nowMs
+        else { continue }
+        let rawId = (item["id"] as? String) ?? UUID().uuidString
+        let title = (item["title"] as? String) ?? "CatatUang"
+        let body = (item["body"] as? String) ?? ""
+
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+
+        let fireDate = Date(timeIntervalSince1970: TimeInterval(triggerMs) / 1000.0)
+        let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: fireDate)
+        let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
+        let req = UNNotificationRequest(identifier: "catatuang_due_\(rawId)", content: content, trigger: trigger)
+        center.add(req)
+      }
+    }
+  }
+
+  private func cancelAllReminders() {
+    let center = UNUserNotificationCenter.current()
+    center.getPendingNotificationRequests { pending in
+      let ids = pending.map { $0.identifier }.filter {
+        $0 == "catatuang_daily_reminder" || $0.hasPrefix("catatuang_due_")
+      }
+      if !ids.isEmpty {
+        center.removePendingNotificationRequests(withIdentifiers: ids)
+      }
     }
   }
 
