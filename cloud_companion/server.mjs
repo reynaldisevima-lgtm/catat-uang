@@ -47,6 +47,10 @@ const server = http.createServer(async (req, res) => {
       await serveFile(res, 'icon-192.png', 'image/png', true);
       return;
     }
+    if (url.pathname === '/icon-512.png') {
+      await serveFile(res, 'icon-512.png', 'image/png', true);
+      return;
+    }
     if (url.pathname === '/ios-auth') {
       await serveFile(res, 'ios-auth.html', 'text/html; charset=utf-8');
       return;

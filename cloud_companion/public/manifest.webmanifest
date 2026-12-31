@@ -4,12 +4,18 @@
   "description": "Pencatat keuangan harian, baca nota, hutang, tabungan & 1 buku bersama Suami–Istri.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F5F7FA",
-  "theme_color": "#0F766E",
+  "background_color": "#FFFBF4",
+  "theme_color": "#0F9D8A",
   "icons": [
     {
       "src": "/icon-192.png",
       "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
     }

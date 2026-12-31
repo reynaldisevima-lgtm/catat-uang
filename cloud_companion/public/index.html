@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0F766E" />
+  <meta name="theme-color" content="#0F9D8A" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="CatatUang" />
@@ -12,17 +12,25 @@
   <title>CatatUang — Keuangan Harian & Buku Suami–Istri</title>
   <style>
     :root {
-      --bg: #F5F7FA;
+      --bg: #FFFBF4;
       --surface: #FFFFFF;
-      --border: #E2E8F0;
-      --text: #0F172A;
-      --muted: #64748B;
-      --primary: #0F766E;
-      --primary-dark: #115E59;
-      --green: #16A34A;
-      --red: #DC2626;
+      --soft: #FFF6EA;
+      --border: #F0E6D8;
+      --text: #2D2424;
+      --muted: #7A6D66;
+      --primary: #0F9D8A;
+      --primary-dark: #0F766E;
+      --mint-soft: #D6F5EC;
+      --peach: #FFE5D4;
+      --blush: #FFDCE8;
+      --butter: #FFF3C4;
+      --lavender: #EDE9FE;
+      --green: #059669;
+      --green-soft: #D1FAE5;
+      --red: #E11D48;
+      --red-soft: #FFE4E6;
       --amber: #D97706;
-      --amber-dark: #B45309;
+      --amber-soft: #FEF3C7;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
@@ -33,10 +41,112 @@
       min-height: 100vh;
     }
     button, input, select, textarea { font-family: inherit; }
+
+    /* Live Playful Pastel Animations */
+    @keyframes mascotFloat {
+      0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
+      50% { transform: translateY(-5px) rotate(2deg); }
+    }
+    @keyframes mascotWiggle {
+      0% { transform: scale(1) rotate(0deg); }
+      20% { transform: scale(1.16) rotate(-10deg); }
+      45% { transform: scale(1.12) rotate(10deg); }
+      70% { transform: scale(1.06) rotate(-6deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+    @keyframes sparklePop {
+      0% { opacity: 1; transform: translate(0, 0) scale(0.4) rotate(0deg); }
+      65% { opacity: 1; transform: translate(var(--tx), var(--ty)) scale(1.15) rotate(20deg); }
+      100% { opacity: 0; transform: translate(calc(var(--tx) * 1.25), calc(var(--ty) * 1.25)) scale(0.5) rotate(45deg); }
+    }
+    @keyframes laserSweep {
+      0%, 100% { top: 3px; opacity: 0.95; }
+      50% { top: calc(100% - 5px); opacity: 1; }
+    }
+    @keyframes navBounce {
+      0% { transform: scale(0.78) translateY(3px); }
+      55% { transform: scale(1.18) translateY(-2px); }
+      80% { transform: scale(0.95) translateY(0); }
+      100% { transform: scale(1) translateY(0); }
+    }
+    @keyframes barRise {
+      0% { transform: scaleY(0.05); opacity: 0.35; }
+      75% { transform: scaleY(1.05); opacity: 1; }
+      100% { transform: scaleY(1); opacity: 1; }
+    }
+    @keyframes donutSpinIn {
+      from { opacity: 0.2; transform: rotate(-118deg) scale(0.92); }
+      to { opacity: 1; transform: rotate(-90deg) scale(1); }
+    }
+    @keyframes fabPop {
+      0% { transform: scale(0.88); }
+      60% { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+
+    .mascot-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      flex-shrink: 0;
+    }
+    .mascot-img {
+      border-radius: 18px;
+      object-fit: cover;
+      border: 2.5px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 8px 18px rgba(45, 36, 36, 0.14);
+      animation: mascotFloat 3.1s ease-in-out infinite;
+      transition: transform 0.15s ease;
+    }
+    .mascot-wrap.wiggling .mascot-img {
+      animation: mascotWiggle 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+    .sparkle-dot {
+      position: absolute;
+      pointer-events: none;
+      font-size: 13px;
+      animation: sparklePop 0.65s ease-out forwards;
+      z-index: 5;
+    }
+    .scan-ico {
+      position: relative;
+      width: 20px;
+      height: 20px;
+      border: 2px solid var(--primary);
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: rgba(255,255,255,0.65);
+      flex-shrink: 0;
+    }
+    .scan-ico::before {
+      content: '';
+      position: absolute;
+      left: 2px;
+      right: 2px;
+      height: 2.2px;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #0F9D8A, #F43F5E, #0F9D8A);
+      box-shadow: 0 0 6px rgba(15, 157, 138, 0.7);
+      animation: laserSweep 1.65s ease-in-out infinite;
+    }
+    .bar-anim {
+      transform-origin: bottom center;
+      animation: barRise 0.65s cubic-bezier(0.34, 1.35, 0.64, 1) both;
+    }
+    .donut-svg {
+      animation: donutSpinIn 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
     .app-shell { display: flex; min-height: 100vh; }
     .rail {
       display: none;
-      width: 92px;
+      width: 96px;
       background: var(--surface);
       border-right: 1px solid var(--border);
       flex-direction: column;
@@ -46,13 +156,7 @@
       position: sticky;
       top: 0;
       height: 100vh;
-      shrink: 0;
-    }
-    .rail-logo {
-      width: 44px; height: 44px; border-radius: 14px;
-      background: var(--primary); color: #fff;
-      display: flex; align-items: center; justify-content: center;
-      font-weight: 800; font-size: 16px; margin-bottom: 12px;
+      flex-shrink: 0;
     }
     .main-area {
       flex: 1;
@@ -63,210 +167,231 @@
     .container {
       width: 100%;
       max-width: 740px;
-      padding: 12px 16px calc(108px + env(safe-area-inset-bottom));
+      padding: 12px 16px calc(110px + env(safe-area-inset-bottom));
     }
     .topbar {
       position: sticky; top: 0; z-index: 20;
-      background: rgba(245, 247, 250, 0.94);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
+      background: rgba(255, 251, 244, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       display: flex; align-items: center; justify-content: space-between;
       padding: 10px 0 10px;
     }
-    .topbar h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.3px; }
+    .topbar h1 { margin: 0; font-size: 23px; font-weight: 900; letter-spacing: -0.4px; color: var(--text); }
     .icon-btn {
-      width: 38px; height: 38px; border-radius: 12px; border: 0;
-      background: transparent; color: #334155; cursor: pointer;
+      width: 38px; height: 38px; border-radius: 14px; border: 0;
+      background: transparent; color: var(--text); cursor: pointer;
       display: inline-flex; align-items: center; justify-content: center;
-      font-size: 19px;
+      font-size: 19px; transition: background 0.15s ease, transform 0.12s ease;
     }
-    .icon-btn:hover { background: #E2E8F0; }
+    .icon-btn:hover { background: var(--soft); }
+    .icon-btn:active { transform: scale(0.92); }
     .icon-btn.active { color: var(--primary); }
     .quick-bar { display: flex; gap: 8px; margin-bottom: 12px; }
     .book-pill {
       flex: 1; min-width: 0;
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
       background: var(--surface); border: 1px solid var(--border);
-      border-radius: 14px; padding: 9px 12px; cursor: pointer;
-      color: var(--text); font-size: 12.5px; font-weight: 700; text-align: left;
+      border-radius: 18px; padding: 10px 13px; cursor: pointer;
+      color: var(--text); font-size: 12.5px; font-weight: 800; text-align: left;
+      box-shadow: 0 2px 8px rgba(45, 36, 36, 0.03);
     }
     .book-pill span.txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .scan-pill {
-      display: inline-flex; align-items: center; gap: 6px;
-      background: rgba(15, 118, 110, 0.12); color: var(--primary);
-      border: 0; border-radius: 14px; padding: 9px 13px;
-      font-size: 12.5px; font-weight: 800; cursor: pointer; white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 7px;
+      background: var(--mint-soft); color: var(--primary-dark);
+      border: 1px solid rgba(15, 157, 138, 0.2); border-radius: 18px; padding: 9px 14px;
+      font-size: 12.5px; font-weight: 900; cursor: pointer; white-space: nowrap;
+      transition: transform 0.15s ease;
     }
+    .scan-pill:active { transform: scale(0.95); }
     .hero-card {
-      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
-      color: #fff; border-radius: 22px; padding: 20px;
-      box-shadow: 0 10px 24px rgba(15, 118, 110, 0.24);
+      background: linear-gradient(135deg, var(--peach) 0%, var(--blush) 100%);
+      color: var(--text); border-radius: 28px; padding: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 12px 26px rgba(244, 150, 140, 0.18);
     }
     .hero-amber {
-      background: linear-gradient(135deg, var(--amber), var(--amber-dark));
-      box-shadow: 0 10px 24px rgba(217, 119, 6, 0.22);
+      background: linear-gradient(135deg, var(--butter) 0%, var(--peach) 100%);
+      box-shadow: 0 12px 26px rgba(217, 119, 6, 0.14);
     }
-    .hero-label { font-size: 13px; font-weight: 600; color: #CCFBF1; }
-    .hero-amber .hero-label { color: #FEF3C7; }
-    .hero-amount { font-size: 30px; font-weight: 800; letter-spacing: -0.5px; margin: 6px 0 16px; }
+    .hero-top {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .hero-label { font-size: 13px; font-weight: 800; color: var(--muted); }
+    .hero-amount { font-size: 30px; font-weight: 900; letter-spacing: -0.6px; margin: 5px 0 16px; color: var(--text); }
     .hero-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .hero-mini {
-      background: rgba(255, 255, 255, 0.13); border-radius: 14px;
-      padding: 10px 12px; display: flex; align-items: center; gap: 8px; min-width: 0;
+      background: rgba(255, 255, 255, 0.78); border-radius: 18px;
+      padding: 10px 12px; display: flex; align-items: center; gap: 9px; min-width: 0;
+      border: 1px solid rgba(255, 255, 255, 0.9);
     }
     .hero-mini-ico {
-      width: 28px; height: 28px; border-radius: 8px;
-      background: rgba(255,255,255,0.16); display: flex; align-items: center; justify-content: center;
-      font-size: 14px; font-weight: 800; flex-shrink: 0;
+      width: 30px; height: 30px; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px; font-weight: 900; flex-shrink: 0;
     }
     .quick-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
     .card {
       background: var(--surface); border: 1px solid var(--border);
-      border-radius: 18px; padding: 14px;
+      border-radius: 22px; padding: 15px;
+      box-shadow: 0 2px 10px rgba(45, 36, 36, 0.03);
     }
     .quick-card {
       background: var(--surface); border: 1px solid var(--border);
-      border-radius: 16px; padding: 12px; text-align: left; cursor: pointer;
+      border-radius: 20px; padding: 12px; text-align: left; cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
     }
-    .quick-card:active { transform: scale(0.98); }
+    .quick-card:active { transform: scale(0.96); }
     .seg-control {
       display: grid; grid-template-columns: repeat(3, 1fr);
       background: var(--surface); border: 1px solid var(--border);
-      border-radius: 99px; padding: 3px; margin-top: 14px;
+      border-radius: 99px; padding: 4px; margin-top: 14px;
     }
     .seg-btn {
       border: 0; background: transparent; padding: 8px 6px;
-      border-radius: 99px; font-size: 13px; font-weight: 700;
-      color: var(--muted); cursor: pointer;
+      border-radius: 99px; font-size: 13px; font-weight: 800;
+      color: var(--muted); cursor: pointer; transition: all 0.18s ease;
     }
-    .seg-btn.active { background: rgba(15, 118, 110, 0.14); color: var(--primary); }
+    .seg-btn.active { background: var(--mint-soft); color: var(--primary-dark); }
     .date-stepper {
       margin-top: 10px; background: var(--surface); border: 1px solid var(--border);
-      border-radius: 14px; padding: 4px 8px;
+      border-radius: 18px; padding: 4px 8px;
       display: flex; align-items: center; justify-content: space-between;
-      font-size: 14px; font-weight: 700;
+      font-size: 14px; font-weight: 800; color: var(--text);
     }
     .chip-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
     .chip {
-      border: 1px solid var(--border); background: var(--surface); color: #475569;
-      padding: 7px 14px; border-radius: 99px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+      border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+      padding: 7px 14px; border-radius: 99px; font-size: 12.5px; font-weight: 800; cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
     }
+    .chip:active { transform: scale(0.95); }
     .chip.dark { background: var(--text); color: #fff; border-color: var(--text); }
-    .chip.teal { background: rgba(15,118,110,0.14); color: var(--primary); border-color: rgba(15,118,110,0.3); }
+    .chip.teal { background: var(--mint-soft); color: var(--primary-dark); border-color: rgba(15, 157, 138, 0.35); }
     .group-head {
       display: flex; justify-content: space-between; align-items: center;
-      padding: 14px 4px 6px; font-size: 13px; font-weight: 700; color: #475569;
+      padding: 14px 4px 6px; font-size: 13px; font-weight: 800; color: var(--muted);
     }
     .tx-list-card {
       background: var(--surface); border: 1px solid var(--border);
-      border-radius: 18px; overflow: hidden;
+      border-radius: 22px; overflow: hidden;
     }
     .tx-row {
       display: flex; align-items: center; gap: 12px;
-      padding: 12px 14px; cursor: pointer; border-bottom: 1px solid #F1F5F9;
+      padding: 12px 14px; cursor: pointer; border-bottom: 1px solid #F6EFE6;
     }
     .tx-row:last-child { border-bottom: 0; }
-    .tx-row:hover { background: #F8FAFC; }
+    .tx-row:hover { background: var(--soft); }
     .cat-ico {
-      width: 42px; height: 42px; border-radius: 12px;
+      width: 44px; height: 44px; border-radius: 15px;
       display: flex; align-items: center; justify-content: center;
       font-size: 20px; flex-shrink: 0;
     }
     .role-badge {
-      display: inline-block; padding: 1.5px 7px; border-radius: 99px;
+      display: inline-block; padding: 2px 8px; border-radius: 99px;
       font-size: 10px; font-weight: 800; vertical-align: middle; margin-left: 6px;
     }
-    .role-suami { background: rgba(29, 78, 216, 0.12); color: #1D4ED8; }
-    .role-istri { background: rgba(190, 24, 93, 0.12); color: #BE185D; }
+    .role-suami { background: #DBEAFE; color: #1D4ED8; }
+    .role-istri { background: #FCE7F3; color: #BE185D; }
     .progress-track {
-      width: 100%; height: 8px; background: #E2E8F0; border-radius: 99px; overflow: hidden;
+      width: 100%; height: 9px; background: #F3ECE2; border-radius: 99px; overflow: hidden;
     }
-    .progress-fill { height: 100%; border-radius: 99px; transition: width 0.25s ease; }
+    .progress-fill { height: 100%; border-radius: 99px; transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1); }
     .btn {
-      border: 0; border-radius: 14px; padding: 12px 16px;
-      font-size: 14px; font-weight: 700; cursor: pointer;
+      border: 0; border-radius: 16px; padding: 12px 16px;
+      font-size: 14px; font-weight: 800; cursor: pointer;
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: transform 0.12s ease;
     }
+    .btn:active { transform: scale(0.97); }
     .btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-red { background: var(--red); color: #fff; }
     .btn-green { background: var(--green); color: #fff; }
     .btn-amber { background: var(--amber); color: #fff; }
-    .btn-tonal { background: rgba(15, 118, 110, 0.12); color: var(--primary); }
-    .btn-outline { background: var(--surface); border: 1px solid #CBD5E1; color: var(--text); }
+    .btn-tonal { background: var(--mint-soft); color: var(--primary-dark); }
+    .btn-outline { background: var(--surface); border: 1px solid var(--border); color: var(--text); }
     .fab {
-      position: fixed; right: 18px; bottom: calc(82px + env(safe-area-inset-bottom)); z-index: 30;
-      background: var(--primary); color: #fff; border: 0; border-radius: 18px;
-      padding: 14px 18px; font-size: 14.5px; font-weight: 800;
-      box-shadow: 0 10px 24px rgba(15, 118, 110, 0.28);
+      position: fixed; right: 18px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 30;
+      background: var(--primary); color: #fff; border: 0; border-radius: 22px;
+      padding: 14px 20px; font-size: 14.5px; font-weight: 900;
+      box-shadow: 0 12px 26px rgba(15, 157, 138, 0.32);
       display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+      transition: background 0.25s ease, box-shadow 0.25s ease, transform 0.14s ease;
     }
+    .fab:active { transform: scale(0.94); }
+    .fab.fab-pop { animation: fabPop 0.32s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .fab-lavender { background: #7C3AED; box-shadow: 0 12px 26px rgba(124, 58, 237, 0.3); }
+    .fab-amber { background: var(--amber); box-shadow: 0 12px 26px rgba(217, 119, 6, 0.3); }
     .bottom-nav {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 25;
-      background: var(--surface); border-top: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
       display: grid; grid-template-columns: repeat(4, 1fr);
       padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
     }
     .nav-item {
       border: 0; background: transparent; cursor: pointer;
       display: flex; flex-direction: column; align-items: center; gap: 3px;
-      font-size: 11.5px; font-weight: 600; color: var(--muted); padding: 4px 2px;
+      font-size: 11.5px; font-weight: 700; color: var(--muted); padding: 4px 2px;
     }
-    .nav-item.active { color: var(--primary); font-weight: 800; }
+    .nav-item.active { color: var(--primary-dark); font-weight: 900; }
     .nav-pill {
-      padding: 3px 16px; border-radius: 99px; font-size: 18px; line-height: 1.2;
+      padding: 4px 16px; border-radius: 99px; font-size: 19px; line-height: 1.2;
+      transition: background 0.2s ease;
     }
-    .nav-item.active .nav-pill { background: rgba(15, 118, 110, 0.14); }
+    .nav-item.active .nav-pill {
+      background: var(--mint-soft);
+      animation: navBounce 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
     .modal-backdrop {
       position: fixed; inset: 0; z-index: 50;
-      background: rgba(15, 23, 42, 0.48);
+      background: rgba(45, 36, 36, 0.42);
       display: none; align-items: flex-end; justify-content: center;
     }
     .modal-backdrop.open { display: flex; }
     .sheet {
       width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto;
-      background: #fff; border-radius: 24px 24px 0 0;
+      background: var(--surface); border-radius: 28px 28px 0 0;
       padding: 12px 20px calc(24px + env(safe-area-inset-bottom));
     }
     .handle {
-      width: 40px; height: 4px; background: #CBD5E1; border-radius: 99px; margin: 0 auto 14px;
+      width: 42px; height: 4px; background: #E3D6C6; border-radius: 99px; margin: 0 auto 14px;
     }
-    .field-label { display: block; font-size: 12.5px; font-weight: 700; color: #475569; margin: 12px 0 6px; }
+    .field-label { display: block; font-size: 12.5px; font-weight: 800; color: var(--muted); margin: 12px 0 6px; }
     .input {
-      width: 100%; padding: 12px 14px; border-radius: 13px;
-      border: 1px solid var(--border); background: #F8FAFC;
+      width: 100%; padding: 12px 14px; border-radius: 14px;
+      border: 1px solid var(--border); background: var(--soft);
       font-size: 14px; color: var(--text); outline: none;
     }
     .input:focus { border-color: var(--primary); background: #fff; }
     .rp-wrap {
-      display: flex; align-items: center; background: #F8FAFC;
-      border: 1px solid var(--border); border-radius: 14px; padding: 0 14px;
+      display: flex; align-items: center; background: var(--soft);
+      border: 1px solid var(--border); border-radius: 16px; padding: 0 14px;
     }
-    .rp-wrap span { font-size: 20px; font-weight: 700; color: var(--muted); margin-right: 6px; }
+    .rp-wrap span { font-size: 20px; font-weight: 800; color: var(--muted); margin-right: 6px; }
     .rp-wrap input {
       border: 0; background: transparent; padding: 14px 0;
-      font-size: 24px; font-weight: 800; width: 100%; outline: none; color: var(--text);
+      font-size: 24px; font-weight: 900; width: 100%; outline: none; color: var(--text);
     }
-    .empty-box { text-align: center; padding: 40px 20px; }
-    .empty-ico {
-      width: 68px; height: 68px; margin: 0 auto 14px; border-radius: 20px;
-      background: rgba(15,118,110,0.1); display: flex; align-items: center; justify-content: center;
-      font-size: 32px;
-    }
+    .empty-box { text-align: center; padding: 36px 20px; }
     .err-banner {
-      background: #FEF2F2; border: 1px solid #FECACA; color: #B91C1C;
-      border-radius: 12px; padding: 10px 12px; font-size: 12.5px; font-weight: 600; margin-top: 10px;
+      background: var(--red-soft); border: 1px solid #FECDD3; color: #BE123C;
+      border-radius: 14px; padding: 10px 12px; font-size: 12.5px; font-weight: 700; margin-top: 10px;
     }
     .ok-banner {
-      background: #F0FDFA; border: 1px solid #99F6E4; color: #0F766E;
-      border-radius: 12px; padding: 10px 12px; font-size: 12.5px; font-weight: 600; margin-top: 10px;
+      background: var(--mint-soft); border: 1px solid #99F6E4; color: var(--primary-dark);
+      border-radius: 14px; padding: 10px 12px; font-size: 12.5px; font-weight: 700; margin-top: 10px;
     }
     @media (min-width: 720px) {
       .rail { display: flex; }
       .bottom-nav { display: none; }
       .fab { bottom: 26px; right: 28px; }
       .modal-backdrop { align-items: center; padding: 20px; }
-      .sheet { border-radius: 24px; padding-bottom: 24px; }
+      .sheet { border-radius: 28px; padding-bottom: 24px; }
     }
   </style>
 </head>
@@ -927,6 +1052,59 @@
       return state.savingsGoals.reduce((s, g) => s + g.savedAmount, 0);
     }
 
+    // Interactive Mascot & Balance Count-Up helpers
+    function mascotMarkup(size = 54) {
+      return `
+        <span class="mascot-wrap" onclick="window._tapMascot(this)" title="Tap maskot CatatUang!">
+          <img class="mascot-img" src="/icon-192.png" alt="CatatUang Mascot" width="${size}" height="${size}" style="width:${size}px;height:${size}px;" />
+        </span>
+      `;
+    }
+
+    window._tapMascot = (el) => {
+      if (!el) return;
+      try { navigator.vibrate?.(12); } catch (_) {}
+      el.classList.remove('wiggling');
+      void el.offsetWidth;
+      el.classList.add('wiggling');
+      const icons = ['✨', '🪙', '💛', '⭐', '🌸'];
+      for (let i = 0; i < 6; i++) {
+        const s = document.createElement('span');
+        s.className = 'sparkle-dot';
+        s.textContent = icons[i % icons.length];
+        const ang = (Math.PI * 2 * i) / 6 + (Math.random() * 0.4 - 0.2);
+        const dist = 28 + Math.random() * 20;
+        s.style.setProperty('--tx', `${Math.round(Math.cos(ang) * dist)}px`);
+        s.style.setProperty('--ty', `${Math.round(Math.sin(ang) * dist)}px`);
+        el.appendChild(s);
+        setTimeout(() => s.remove(), 680);
+      }
+      setTimeout(() => el.classList.remove('wiggling'), 600);
+    };
+
+    const lastAnimatedVals = {};
+    function animateHeroNumbers() {
+      document.querySelectorAll('[data-countup]').forEach(el => {
+        const key = el.getAttribute('data-countup');
+        const target = Number(el.getAttribute('data-val') || 0);
+        const prev = key in lastAnimatedVals ? lastAnimatedVals[key] : Math.round(target * 0.72);
+        lastAnimatedVals[key] = target;
+        if (prev === target) {
+          el.textContent = fmtRp(target);
+          return;
+        }
+        const start = performance.now();
+        const dur = 520;
+        const tick = (now) => {
+          const p = Math.min(1, (now - start) / dur);
+          const eased = 1 - Math.pow(1 - p, 3);
+          el.textContent = fmtRp(Math.round(prev + (target - prev) * eased));
+          if (p < 1) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+    }
+
     // Navigation Rendering
     const NAV_ITEMS = [
       { label: 'Beranda', icon: '👛' },
@@ -944,7 +1122,7 @@
       `).join('');
 
       document.getElementById('nav-rail').innerHTML = `
-        <div class="rail-logo">Rp</div>
+        <div style="margin-bottom:10px;">${mascotMarkup(48)}</div>
         ${NAV_ITEMS.map((it, i) => `
           <button class="nav-item ${state.tab === i ? 'active' : ''}" style="width:100%;" onclick="window._setTab(${i})">
             <span class="nav-pill">${it.icon}</span>
@@ -952,6 +1130,13 @@
           </button>
         `).join('')}
       `;
+
+      const fabBtn = document.getElementById('fab-btn');
+      fabBtn.classList.remove('fab-lavender', 'fab-amber', 'fab-pop');
+      if (state.tab === 2) fabBtn.classList.add('fab-lavender');
+      else if (state.tab === 3) fabBtn.classList.add('fab-amber');
+      void fabBtn.offsetWidth;
+      fabBtn.classList.add('fab-pop');
 
       document.getElementById('fab-label').textContent =
         state.tab === 2 ? 'Hutang' : state.tab === 3 ? 'Target' : 'Catat';
@@ -977,8 +1162,8 @@
       return `
         <div class="topbar">
           <h1>CatatUang</h1>
-          <div style="display:flex;align-items:center;gap:2px;">
-            <button class="icon-btn active" title="Baca Nota" onclick="window._openReceiptSheet()">🧾</button>
+          <div style="display:flex;align-items:center;gap:4px;">
+            <button class="icon-btn active" title="Baca Nota" onclick="window._openReceiptSheet()"><span class="scan-ico"></span></button>
             <button class="icon-btn ${isCloudMode() ? 'active' : ''}" title="Buku Keluarga Suami–Istri" onclick="window._openFamilySheet()">${isCloudMode() ? '☁️' : '👥'}</button>
             <button class="icon-btn" title="Menu" onclick="window._openMenuSheet()">⋯</button>
           </div>
@@ -987,49 +1172,54 @@
         <div class="quick-bar">
           <button class="book-pill" onclick="window._openFamilySheet()">
             <span class="txt">${isCloudMode() ? '👥' : '📘'} ${esc(bookTitle)} · ${esc(state.familyRole)}</span>
-            <span style="color:#94A3B8;font-size:16px;">›</span>
+            <span style="color:var(--muted);font-size:16px;">›</span>
           </button>
-          <button class="scan-pill" onclick="window._openReceiptSheet()">🧾 Baca Nota</button>
+          <button class="scan-pill" onclick="window._openReceiptSheet()"><span class="scan-ico"></span> Baca Nota</button>
         </div>
 
         ${state.syncError ? `<div class="err-banner">${esc(state.syncError)}</div>` : ''}
 
         <div class="hero-card">
-          <div class="hero-label">Total Saldo Bersih</div>
-          <div class="hero-amount">${fmtRp(totalBalance())}</div>
-          <div class="hero-grid">
+          <div class="hero-top">
+            <div style="min-width:0;">
+              <div class="hero-label">Total Saldo Bersih</div>
+              <div class="hero-amount" data-countup="balance" data-val="${totalBalance()}" style="margin-bottom:4px;">${fmtRp(totalBalance())}</div>
+            </div>
+            ${mascotMarkup(58)}
+          </div>
+          <div class="hero-grid" style="margin-top:14px;">
             <div class="hero-mini">
-              <div class="hero-mini-ico" style="color:#86EFAC;">↓</div>
+              <div class="hero-mini-ico" style="background:var(--green-soft);color:var(--green);">↓</div>
               <div style="min-width:0;">
-                <div style="font-size:11px;color:#CCFBF1;">Pemasukan</div>
-                <div style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${fmtRp(pInc)}</div>
+                <div style="font-size:11px;color:var(--muted);font-weight:700;">Pemasukan</div>
+                <div style="font-size:13px;font-weight:900;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${fmtRp(pInc)}</div>
               </div>
             </div>
             <div class="hero-mini">
-              <div class="hero-mini-ico" style="color:#FCA5A5;">↑</div>
+              <div class="hero-mini-ico" style="background:var(--red-soft);color:var(--red);">↑</div>
               <div style="min-width:0;">
-                <div style="font-size:11px;color:#CCFBF1;">Pengeluaran</div>
-                <div style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${fmtRp(pExp)}</div>
+                <div style="font-size:11px;color:var(--muted);font-weight:700;">Pengeluaran</div>
+                <div style="font-size:13px;font-weight:900;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${fmtRp(pExp)}</div>
               </div>
             </div>
           </div>
         </div>
 
         <div class="quick-grid">
-          <button class="quick-card" onclick="window._setTab(3)">
-            <div style="font-size:17px;">🐷</div>
-            <div style="font-size:11px;color:var(--muted);font-weight:600;margin-top:5px;">Tabungan</div>
-            <div style="font-size:13.5px;font-weight:800;margin-top:2px;">${fmtCompact(totalSavings())}</div>
+          <button class="quick-card" style="background:var(--amber-soft);border-color:#FDE68A;" onclick="window._setTab(3)">
+            <div style="font-size:18px;">🐷</div>
+            <div style="font-size:11px;color:var(--muted);font-weight:700;margin-top:5px;">Tabungan</div>
+            <div style="font-size:13.5px;font-weight:900;color:var(--text);margin-top:2px;">${fmtCompact(totalSavings())}</div>
           </button>
-          <button class="quick-card" onclick="window._setTab(2)">
-            <div style="font-size:17px;">🤝</div>
-            <div style="font-size:11px;color:var(--muted);font-weight:600;margin-top:5px;">Sisa Hutang</div>
-            <div style="font-size:13.5px;font-weight:800;margin-top:2px;">${fmtCompact(totalRemainingOwe())}</div>
+          <button class="quick-card" style="background:var(--red-soft);border-color:#FECDD3;" onclick="window._setTab(2)">
+            <div style="font-size:18px;">🤝</div>
+            <div style="font-size:11px;color:var(--muted);font-weight:700;margin-top:5px;">Sisa Hutang</div>
+            <div style="font-size:13.5px;font-weight:900;color:var(--text);margin-top:2px;">${fmtCompact(totalRemainingOwe())}</div>
           </button>
-          <button class="quick-card" onclick="window._setTab(2)">
-            <div style="font-size:17px;">💵</div>
-            <div style="font-size:11px;color:var(--muted);font-weight:600;margin-top:5px;">Piutang</div>
-            <div style="font-size:13.5px;font-weight:800;margin-top:2px;">${fmtCompact(totalRemainingOwed())}</div>
+          <button class="quick-card" style="background:var(--mint-soft);border-color:#A7F3D0;" onclick="window._setTab(2)">
+            <div style="font-size:18px;">💵</div>
+            <div style="font-size:11px;color:var(--muted);font-weight:700;margin-top:5px;">Piutang</div>
+            <div style="font-size:13.5px;font-weight:900;color:var(--text);margin-top:2px;">${fmtCompact(totalRemainingOwed())}</div>
           </button>
         </div>
 
@@ -1055,8 +1245,8 @@
 
         ${groupKeys.length === 0 ? `
           <div class="empty-box">
-            <div class="empty-ico">🧾</div>
-            <div style="font-size:16px;font-weight:700;">Belum ada transaksi</div>
+            <div style="margin-bottom:12px;">${mascotMarkup(76)}</div>
+            <div style="font-size:16px;font-weight:800;">Belum ada transaksi</div>
             <p style="font-size:13px;color:var(--muted);margin:6px 0 16px;">Tekan <b>+ Catat</b> atau <b>Baca Nota</b> untuk mulai mencatat pemasukan & pengeluaran bersama.</p>
             ${state.transactions.length === 0 && !isCloudMode() ? `<button class="btn btn-outline" onclick="window._loadSample()">✨ Coba dengan Data Contoh</button>` : ''}
           </div>
@@ -1080,15 +1270,15 @@
                   <div class="tx-row" onclick="window._openTxSheet('${esc(tx.id)}')">
                     <div class="cat-ico" style="background:${cat.color}20;">${cat.emoji}</div>
                     <div style="flex:1;min-width:0;">
-                      <div style="font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                      <div style="font-weight:800;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
                         ${esc(cat.label)}${badge}
                       </div>
                       ${tx.note ? `<div style="font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${esc(tx.note)}</div>` : ''}
                     </div>
-                    <div style="font-weight:800;font-size:14px;color:${isInc ? 'var(--green)' : 'var(--red)'};white-space:nowrap;">
+                    <div style="font-weight:900;font-size:14px;color:${isInc ? 'var(--green)' : 'var(--red)'};white-space:nowrap;">
                       ${fmtRp(isInc ? tx.amount : -tx.amount, true)}
                     </div>
-                    <button class="icon-btn" style="width:30px;height:30px;font-size:15px;color:#94A3B8;" onclick="event.stopPropagation();window._deleteTx('${esc(tx.id)}')" title="Hapus">🗑️</button>
+                    <button class="icon-btn" style="width:30px;height:30px;font-size:15px;color:var(--muted);" onclick="event.stopPropagation();window._deleteTx('${esc(tx.id)}')" title="Hapus">🗑️</button>
                   </div>
                 `;
               }).join('')}
@@ -1117,7 +1307,7 @@
       let off = 0;
       const slices = breakdown.map(b => {
         const dash = (b.pct / 100) * circ;
-        const el = `<circle r="${r}" cx="96" cy="96" fill="transparent" stroke="${b.cat.color}" stroke-width="24" stroke-dasharray="${Math.max(2, dash - 2)} ${circ}" stroke-dashoffset="${-off}" transform="rotate(-90 96 96)" />`;
+        const el = `<circle r="${r}" cx="96" cy="96" fill="transparent" stroke="${b.cat.color}" stroke-width="24" stroke-linecap="round" stroke-dasharray="${Math.max(2, dash - 3)} ${circ}" stroke-dashoffset="${-off}" />`;
         off += dash;
         return el;
       }).join('');
@@ -1154,39 +1344,39 @@
         ` : ''}
 
         <div class="hero-grid" style="margin-top:14px;">
-          <div class="card">
-            <div style="font-size:12px;font-weight:600;color:var(--muted);">Pemasukan</div>
-            <div style="font-size:16px;font-weight:800;color:var(--green);margin-top:5px;">${fmtRp(inc)}</div>
+          <div class="card" style="background:var(--green-soft);border-color:#A7F3D0;">
+            <div style="font-size:12px;font-weight:700;color:var(--muted);">Pemasukan</div>
+            <div style="font-size:16px;font-weight:900;color:var(--green);margin-top:5px;">${fmtRp(inc)}</div>
           </div>
-          <div class="card">
-            <div style="font-size:12px;font-weight:600;color:var(--muted);">Pengeluaran</div>
-            <div style="font-size:16px;font-weight:800;color:var(--red);margin-top:5px;">${fmtRp(exp)}</div>
+          <div class="card" style="background:var(--red-soft);border-color:#FECDD3;">
+            <div style="font-size:12px;font-weight:700;color:var(--muted);">Pengeluaran</div>
+            <div style="font-size:16px;font-weight:900;color:var(--red);margin-top:5px;">${fmtRp(exp)}</div>
           </div>
         </div>
 
-        <div class="card" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;">
-          <div>
-            <div style="font-size:12.5px;color:var(--muted);font-weight:600;">Selisih Arus Kas</div>
-            <div style="font-size:18px;font-weight:800;color:${net >= 0 ? 'var(--green)' : 'var(--red)'};margin-top:4px;">${fmtRp(net, true)}</div>
+        <div class="card" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+          <div style="min-width:0;">
+            <div style="font-size:12.5px;color:var(--muted);font-weight:700;">Selisih Arus Kas</div>
+            <div style="font-size:18px;font-weight:900;color:${net >= 0 ? 'var(--green)' : 'var(--red)'};margin-top:4px;">${fmtRp(net, true)}</div>
           </div>
-          <div style="background:#F1F5F9;border-radius:12px;padding:8px 12px;text-align:right;">
-            <div style="font-size:11px;color:var(--muted);">Rasio Hemat</div>
-            <div style="font-size:15px;font-weight:800;">${rate}%</div>
+          <div style="background:var(--butter);border-radius:14px;padding:8px 14px;text-align:right;flex-shrink:0;">
+            <div style="font-size:11px;color:var(--muted);font-weight:700;">Rasio Hemat</div>
+            <div style="font-size:15px;font-weight:900;color:var(--text);">${rate}%</div>
           </div>
         </div>
 
         <div class="card" style="margin-top:14px;padding:18px;">
-          <div style="font-size:16px;font-weight:800;">Pengeluaran per Kategori</div>
+          <div style="font-size:16px;font-weight:900;">Pengeluaran per Kategori</div>
           <div style="font-size:12.5px;color:var(--muted);margin-top:2px;">Distribusi pengeluaran pada periode terpilih</div>
           ${breakdown.length === 0 ? `<div style="text-align:center;color:var(--muted);padding:32px 0;font-size:13.5px;">Belum ada pengeluaran pada periode ini.</div>` : `
             <div style="display:flex;justify-content:center;position:relative;margin:20px 0;">
-              <svg width="192" height="192" viewBox="0 0 192 192">
-                <circle r="${r}" cx="96" cy="96" fill="transparent" stroke="#E2E8F0" stroke-width="24" />
+              <svg class="donut-svg" width="192" height="192" viewBox="0 0 192 192">
+                <circle r="${r}" cx="96" cy="96" fill="transparent" stroke="#F3ECE2" stroke-width="24" />
                 ${slices}
               </svg>
               <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;">
-                <span style="font-size:12px;color:var(--muted);font-weight:600;">Total Keluar</span>
-                <span style="font-size:20px;font-weight:800;margin-top:2px;">${fmtCompact(exp)}</span>
+                <span style="font-size:12px;color:var(--muted);font-weight:700;">Total Keluar</span>
+                <span style="font-size:20px;font-weight:900;margin-top:2px;">${fmtCompact(exp)}</span>
               </div>
             </div>
             <div style="display:flex;flex-direction:column;gap:12px;">
@@ -1194,15 +1384,15 @@
                 <div style="display:flex;align-items:center;gap:12px;">
                   <div class="cat-ico" style="width:36px;height:36px;font-size:17px;background:${b.cat.color}20;">${b.cat.emoji}</div>
                   <div style="flex:1;min-width:0;">
-                    <div style="display:flex;justify-content:space-between;font-size:13.5px;font-weight:700;">
+                    <div style="display:flex;justify-content:space-between;font-size:13.5px;font-weight:800;">
                       <span>${esc(b.cat.label)}</span>
                       <span>${fmtRp(b.total)}</span>
                     </div>
                     <div style="display:flex;align-items:center;gap:10px;margin-top:5px;">
-                      <div class="progress-track" style="height:6px;flex:1;">
+                      <div class="progress-track" style="height:7px;flex:1;">
                         <div class="progress-fill" style="width:${b.pct}%;background:${b.cat.color};"></div>
                       </div>
-                      <span style="font-size:12px;font-weight:600;color:var(--muted);width:36px;text-align:right;">${Math.round(b.pct)}%</span>
+                      <span style="font-size:12px;font-weight:700;color:var(--muted);width:36px;text-align:right;">${Math.round(b.pct)}%</span>
                     </div>
                   </div>
                 </div>
@@ -1212,24 +1402,25 @@
         </div>
 
         <div class="card" style="margin-top:14px;padding:18px;">
-          <div style="font-size:16px;font-weight:800;">Arus Kas 7 Hari Terakhir</div>
+          <div style="font-size:16px;font-weight:900;">Arus Kas 7 Hari Terakhir</div>
           <div style="font-size:12.5px;color:var(--muted);margin-top:2px;">Perbandingan pemasukan & pengeluaran harian</div>
-          <div style="display:flex;justify-content:flex-end;gap:14px;font-size:12px;font-weight:600;color:#475569;margin:14px 0 12px;">
+          <div style="display:flex;justify-content:flex-end;gap:14px;font-size:12px;font-weight:700;color:var(--muted);margin:14px 0 12px;">
             <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--green);margin-right:5px;"></span>Pemasukan</span>
             <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--red);margin-right:5px;"></span>Pengeluaran</span>
           </div>
           <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;height:165px;align-items:end;">
-            ${points.map(p => {
+            ${points.map((p, idx) => {
               const hInc = p.dInc > 0 ? Math.max(8, Math.round((p.dInc / maxVal) * 116)) : 4;
               const hExp = p.dExp > 0 ? Math.max(8, Math.round((p.dExp / maxVal) * 116)) : 4;
+              const delay = idx * 45;
               return `
                 <div style="display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end;">
                   <div style="display:flex;align-items:flex-end;gap:4px;flex:1;">
-                    <div style="width:10px;height:${hInc}px;border-radius:5px;background:${p.dInc > 0 ? 'var(--green)' : '#E2E8F0'};"></div>
-                    <div style="width:10px;height:${hExp}px;border-radius:5px;background:${p.dExp > 0 ? 'var(--red)' : '#E2E8F0'};"></div>
+                    <div class="bar-anim" style="animation-delay:${delay}ms;width:10px;height:${hInc}px;border-radius:6px;background:${p.dInc > 0 ? 'var(--green)' : '#EFE6DA'};"></div>
+                    <div class="bar-anim" style="animation-delay:${delay + 35}ms;width:10px;height:${hExp}px;border-radius:6px;background:${p.dExp > 0 ? 'var(--red)' : '#EFE6DA'};"></div>
                   </div>
-                  <div style="font-size:11.5px;font-weight:600;color:#475569;margin-top:8px;">${DAYS_SHORT[p.d.getDay()]}</div>
-                  <div style="font-size:10.5px;color:#94A3B8;">${p.d.getDate()}</div>
+                  <div style="font-size:11.5px;font-weight:700;color:var(--text);margin-top:8px;">${DAYS_SHORT[p.d.getDay()]}</div>
+                  <div style="font-size:10.5px;color:var(--muted);">${p.d.getDate()}</div>
                 </div>
               `;
             }).join('')}
@@ -1251,15 +1442,15 @@
         <div class="topbar"><h1>Hutang & Piutang</h1></div>
 
         <div class="hero-grid" style="margin-top:4px;">
-          <div class="card">
-            <div style="font-size:13px;font-weight:700;">Hutang Saya</div>
-            <div style="font-size:11px;color:var(--muted);">Harus dibayar</div>
-            <div style="font-size:15.5px;font-weight:800;color:var(--red);margin-top:8px;">${fmtRp(totalRemainingOwe())}</div>
+          <div class="card" style="background:var(--red-soft);border-color:#FECDD3;">
+            <div style="font-size:13px;font-weight:800;">Hutang Saya</div>
+            <div style="font-size:11px;color:var(--muted);font-weight:600;">Harus dibayar</div>
+            <div style="font-size:15.5px;font-weight:900;color:var(--red);margin-top:8px;">${fmtRp(totalRemainingOwe())}</div>
           </div>
-          <div class="card">
-            <div style="font-size:13px;font-weight:700;">Piutang</div>
-            <div style="font-size:11px;color:var(--muted);">Akan diterima</div>
-            <div style="font-size:15.5px;font-weight:800;color:var(--green);margin-top:8px;">${fmtRp(totalRemainingOwed())}</div>
+          <div class="card" style="background:var(--mint-soft);border-color:#A7F3D0;">
+            <div style="font-size:13px;font-weight:800;">Piutang</div>
+            <div style="font-size:11px;color:var(--muted);font-weight:600;">Akan diterima</div>
+            <div style="font-size:15.5px;font-weight:900;color:var(--green);margin-top:8px;">${fmtRp(totalRemainingOwed())}</div>
           </div>
         </div>
 
@@ -1274,8 +1465,8 @@
 
         ${list.length === 0 ? `
           <div class="empty-box">
-            <div class="empty-ico">🤝</div>
-            <div style="font-size:16px;font-weight:700;">Belum ada catatan hutang / piutang</div>
+            <div style="margin-bottom:12px;">${mascotMarkup(76)}</div>
+            <div style="font-size:16px;font-weight:800;">Belum ada catatan hutang / piutang</div>
             <p style="font-size:13px;color:var(--muted);margin-top:6px;">Tekan <b>+ Hutang</b> untuk mencatat pinjaman atau piutang beserta jatuh temponya.</p>
           </div>
         ` : `<div style="display:flex;flex-direction:column;gap:12px;margin-top:14px;">
@@ -1284,17 +1475,17 @@
             const settled = rem === 0 && d.totalAmount > 0;
             const isOwe = d.type === 'owe';
             const pct = d.totalAmount > 0 ? Math.min(100, Math.round((d.paidAmount / d.totalAmount) * 100)) : 0;
-            const accent = settled ? '#64748B' : (isOwe ? '#DC2626' : '#16A34A');
+            const accent = settled ? '#7A6D66' : (isOwe ? '#E11D48' : '#059669');
             const dueDt = d.dueDate ? new Date(d.dueDate) : null;
             const overdue = !settled && dueDt && dueDt < new Date(new Date().setHours(0,0,0,0));
             return `
-              <div class="card" style="padding:16px;border-color:${overdue ? '#FCA5A5' : 'var(--border)'};">
+              <div class="card" style="padding:16px;border-color:${overdue ? '#FDA4AF' : 'var(--border)'};">
                 <div style="display:flex;align-items:center;gap:12px;">
-                  <div class="cat-ico" style="width:40px;height:40px;background:${accent}18;color:${accent};font-weight:800;">${isOwe ? '↑' : '↓'}</div>
+                  <div class="cat-ico" style="width:42px;height:42px;background:${accent}18;color:${accent};font-weight:900;">${isOwe ? '↑' : '↓'}</div>
                   <div style="flex:1;min-width:0;">
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                       <strong style="font-size:15.5px;">${esc(d.personName)}</strong>
-                      <span style="padding:3px 9px;border-radius:99px;font-size:11px;font-weight:700;background:${settled ? '#DCFCE7' : accent + '18'};color:${settled ? '#15803D' : accent};">
+                      <span style="padding:3px 9px;border-radius:99px;font-size:11px;font-weight:800;background:${settled ? 'var(--green-soft)' : accent + '18'};color:${settled ? 'var(--green)' : accent};">
                         ${settled ? 'Lunas' : (isOwe ? 'Hutang' : 'Piutang')}
                       </span>
                     </div>
@@ -1303,20 +1494,20 @@
                 </div>
                 <div style="display:flex;justify-content:space-between;margin-top:14px;">
                   <div>
-                    <div style="font-size:11.5px;color:var(--muted);">Sisa Tagihan</div>
-                    <div style="font-size:17px;font-weight:800;color:${accent};">${fmtRp(rem)}</div>
+                    <div style="font-size:11.5px;color:var(--muted);font-weight:600;">Sisa Tagihan</div>
+                    <div style="font-size:17px;font-weight:900;color:${accent};">${fmtRp(rem)}</div>
                   </div>
                   <div style="text-align:right;">
-                    <div style="font-size:11.5px;color:var(--muted);">Total Awal</div>
-                    <div style="font-size:13.5px;font-weight:700;color:#334155;">${fmtRp(d.totalAmount)}</div>
+                    <div style="font-size:11.5px;color:var(--muted);font-weight:600;">Total Awal</div>
+                    <div style="font-size:13.5px;font-weight:800;color:var(--text);">${fmtRp(d.totalAmount)}</div>
                   </div>
                 </div>
-                <div class="progress-track" style="height:7px;margin-top:10px;">
-                  <div class="progress-fill" style="width:${pct}%;background:${settled ? '#16A34A' : accent};"></div>
+                <div class="progress-track" style="height:8px;margin-top:10px;">
+                  <div class="progress-fill" style="width:${pct}%;background:${settled ? 'var(--green)' : accent};"></div>
                 </div>
-                <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);font-weight:600;margin-top:8px;">
+                <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);font-weight:600;margin-top:8px;gap:8px;">
                   <span>Terbayar ${pct}% (${fmtCompact(d.paidAmount)})</span>
-                  ${dueDt ? `<span style="color:${overdue ? 'var(--red)' : 'var(--muted)'};">${overdue ? 'Lewat tempo: ' : 'Tempo: '}${shortDate(dueDt)}</span>` : ''}
+                  ${dueDt ? `<span style="color:${overdue ? 'var(--red)' : 'var(--muted)'};font-weight:700;">${overdue ? 'Lewat tempo: ' : 'Tempo: '}${shortDate(dueDt)}</span>` : ''}
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;margin-top:12px;">
                   ${!settled ? `<button class="btn btn-tonal" style="flex:1;padding:10px;" onclick="window._openDebtPaySheet('${esc(d.id)}')">💵 ${isOwe ? 'Bayar / Cicil' : 'Terima Bayar'}</button>` : '<div style="flex:1;"></div>'}
@@ -1340,21 +1531,26 @@
         <div class="topbar"><h1>Tabungan & Target</h1></div>
 
         <div class="hero-card hero-amber">
-          <div class="hero-label">Total Tabungan Terkumpul</div>
-          <div class="hero-amount">${fmtRp(saved)}</div>
-          <div class="progress-track" style="background:rgba(255,255,255,0.25);">
-            <div class="progress-fill" style="width:${overallPct}%;background:#fff;"></div>
+          <div class="hero-top">
+            <div style="min-width:0;">
+              <div class="hero-label">Total Tabungan Terkumpul</div>
+              <div class="hero-amount" data-countup="savings" data-val="${saved}" style="margin-bottom:10px;">${fmtRp(saved)}</div>
+            </div>
+            ${mascotMarkup(56)}
           </div>
-          <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:600;color:#FEF3C7;margin-top:8px;">
+          <div class="progress-track" style="background:rgba(255,255,255,0.72);">
+            <div class="progress-fill" style="width:${overallPct}%;background:var(--amber);"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:var(--muted);margin-top:8px;">
             <span>${state.savingsGoals.length} target tabungan</span>
-            <span style="color:#fff;">${target > 0 ? `${overallPct}% dari ${fmtCompact(target)}` : 'Belum ada target'}</span>
+            <span style="color:var(--text);font-weight:800;">${target > 0 ? `${overallPct}% dari ${fmtCompact(target)}` : 'Belum ada target'}</span>
           </div>
         </div>
 
         ${state.savingsGoals.length === 0 ? `
           <div class="empty-box">
-            <div class="empty-ico" style="background:rgba(217,119,6,0.12);">🐷</div>
-            <div style="font-size:16px;font-weight:700;">Belum ada target tabungan</div>
+            <div style="margin-bottom:12px;">${mascotMarkup(76)}</div>
+            <div style="font-size:16px;font-weight:800;">Belum ada target tabungan</div>
             <p style="font-size:13px;color:var(--muted);margin-top:6px;">Buat celengan untuk dana darurat, liburan keluarga, atau target lainnya.</p>
           </div>
         ` : `<div style="display:flex;flex-direction:column;gap:12px;margin-top:14px;">
@@ -1370,19 +1566,19 @@
                   <div style="flex:1;min-width:0;">
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                       <strong style="font-size:15.5px;">${esc(g.name)}</strong>
-                      ${reached ? `<span style="padding:3px 9px;border-radius:99px;font-size:11px;font-weight:700;background:#DCFCE7;color:#15803D;">Tercapai!</span>` : ''}
+                      ${reached ? `<span style="padding:3px 9px;border-radius:99px;font-size:11px;font-weight:800;background:var(--green-soft);color:var(--green);">Tercapai!</span>` : ''}
                     </div>
                     ${g.note ? `<div style="font-size:12.5px;color:var(--muted);margin-top:2px;">${esc(g.note)}</div>` : ''}
                   </div>
                 </div>
-                <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:14px;">
-                  <div style="font-size:17px;font-weight:800;color:${opt.color};">${fmtRp(g.savedAmount)}</div>
+                <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:14px;gap:8px;">
+                  <div style="font-size:17px;font-weight:900;color:${opt.color};">${fmtRp(g.savedAmount)}</div>
                   <div style="font-size:12.5px;font-weight:600;color:var(--muted);">Target ${fmtRp(g.targetAmount)}</div>
                 </div>
                 <div class="progress-track" style="margin-top:8px;">
                   <div class="progress-fill" style="width:${pct}%;background:${opt.color};"></div>
                 </div>
-                <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);font-weight:600;margin-top:8px;">
+                <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);font-weight:600;margin-top:8px;gap:8px;">
                   <span>${pct}% · Kurang ${fmtCompact(rem)}</span>
                   ${g.targetDate ? `<span>${shortDate(new Date(g.targetDate))}</span>` : ''}
                 </div>
@@ -1403,6 +1599,7 @@
       renderNavigation();
       const el = document.getElementById('main-content');
       el.innerHTML = state.tab === 0 ? renderHome() : state.tab === 1 ? renderStats() : state.tab === 2 ? renderDebts() : renderSavings();
+      animateHeroNumbers();
     }
 
     // Modal helpers
@@ -1414,13 +1611,17 @@
       document.getElementById('modal-backdrop').classList.remove('open');
     };
     window.openFabAction = () => {
+      try { navigator.vibrate?.(10); } catch (_) {}
       if (state.tab === 2) window._openDebtSheet(null);
       else if (state.tab === 3) window._openGoalSheet(null);
       else window._openTxSheet(null);
     };
 
     // Navigation & filter actions
-    window._setTab = (i) => { state.tab = i; render(); window.scrollTo(0, 0); };
+    window._setTab = (i) => {
+      try { navigator.vibrate?.(8); } catch (_) {}
+      state.tab = i; render(); window.scrollTo(0, 0);
+    };
     window._setPeriod = (p) => { state.period = p; state.anchorDate = new Date(); render(); };
     window._stepDate = (delta) => {
       const d = state.anchorDate;

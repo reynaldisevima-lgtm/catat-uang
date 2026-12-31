@@ -29,30 +29,36 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          TAG="${{ github.event.inputs.tag || 'v1.1.0' }}"
           mkdir -p release-assets/ios release-assets/android
-          gh run download "${{ github.event.inputs.ios_run_id || '52090890334' }}" \
+          gh run download "${{ github.event.inputs.ios_run_id }}" \
             --repo "${{ github.repository }}" \
             -n CatatUang-iOS-Sideload-IPA \
             -D release-assets/ios
-          gh run download "${{ github.event.inputs.android_run_id || '52092776274' }}" \
+          gh run download "${{ github.event.inputs.android_run_id }}" \
             --repo "${{ github.repository }}" \
             -n CatatUang-Android-APK \
             -D release-assets/android
-          cp release-assets/ios/*.ipa release-assets/CatatUang-v1.0.0-iOS-unsigned.ipa
-          cp release-assets/android/*.apk release-assets/CatatUang-v1.0.0-Android.apk
+          cp release-assets/ios/*.ipa "release-assets/CatatUang-${TAG}-iOS-unsigned.ipa"
+          cp release-assets/android/*.apk "release-assets/CatatUang-${TAG}-Android.apk"
           ls -lh release-assets/CatatUang-*
 
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="${{ github.event.inputs.tag || 'v1.0.0' }}"
+          TAG="${{ github.event.inputs.tag || 'v1.1.0' }}"
           gh release delete "$TAG" --repo "${{ github.repository }}" --yes 2>/dev/null || true
           gh release create "$TAG" \
-            release-assets/CatatUang-v1.0.0-iOS-unsigned.ipa \
-            release-assets/CatatUang-v1.0.0-Android.apk \
+            "release-assets/CatatUang-${TAG}-iOS-unsigned.ipa" \
+            "release-assets/CatatUang-${TAG}-Android.apk" \
             --repo "${{ github.repository }}" \
-            --title "CatatUang $TAG (iOS IPA & Android APK)" \
+            --title "CatatUang $TAG — Playful Pastel & Animated Icons (iOS IPA & Android APK)" \
             --notes "Unduh langsung 1 klik tanpa perlu login GitHub atau ekstrak ZIP:
-          - **iPhone / iPad (iOS)**: \`CatatUang-v1.0.0-iOS-unsigned.ipa\` (install via Sideloadly / AltStore / SideStore)
-          - **HP & Tablet Android**: \`CatatUang-v1.0.0-Android.apk\` (langsung tap untuk install)"
+          - **iPhone / iPad (iOS)**: \`CatatUang-${TAG}-iOS-unsigned.ipa\` (install via Sideloadly / AltStore / SideStore)
+          - **HP & Tablet Android**: \`CatatUang-${TAG}-Android.apk\` (langsung tap untuk install)
+
+          Pembaruan ${TAG}:
+          - Tema baru **Playful Pastel** (warm cream, peach-blush, mint lembut)
+          - Ikon aplikasi baru celengan pastel 3D di iPhone, Android, & Web PWA
+          - Ikon hidup beranimasi (bouncy tabs, laser scan Baca Nota, maskot goyang + konfeti, angka saldo count-up, grafik meluncur)"

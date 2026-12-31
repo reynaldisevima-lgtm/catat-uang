@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../state/finance_store.dart';
+import '../theme/pastel_theme.dart';
 import '../utils/formatters.dart';
 
 class ExpenseDonutChart extends StatelessWidget {
@@ -23,7 +24,7 @@ class ExpenseDonutChart extends StatelessWidget {
         child: Center(
           child: Text(
             'Belum ada pengeluaran pada periode ini.',
-            style: TextStyle(color: Color(0xFF64748B)),
+            style: TextStyle(color: PastelColors.muted),
           ),
         ),
       );
@@ -34,55 +35,64 @@ class ExpenseDonutChart extends StatelessWidget {
         SizedBox(
           height: 196,
           width: 196,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              CustomPaint(
-                size: const Size(196, 196),
-                painter: _DonutPainter(items: items),
-              ),
-              Column(
-                mainAxisSize: MainAxisSize.min,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween<double>(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 780),
+            curve: Curves.easeOutCubic,
+            builder: (context, progress, _) {
+              return Stack(
+                alignment: Alignment.center,
                 children: [
-                  const Text(
-                    'Total Keluar',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Color(0xFF64748B),
-                      fontWeight: FontWeight.w500,
-                    ),
+                  CustomPaint(
+                    size: const Size(196, 196),
+                    painter: _DonutPainter(items: items, progress: progress),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    IdFormatters.compactRupiah(totalExpense),
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF0F172A),
-                    ),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'Total Keluar',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: PastelColors.muted,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        IdFormatters.compactRupiah(
+                          (totalExpense * progress).round(),
+                        ),
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: PastelColors.ink,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
-              ),
-            ],
+              );
+            },
           ),
         ),
         const SizedBox(height: 20),
         ...items.map((item) {
           return Padding(
-            padding: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.only(bottom: 12),
             child: Row(
               children: [
                 Container(
-                  width: 34,
-                  height: 34,
+                  width: 38,
+                  height: 38,
                   decoration: BoxDecoration(
                     color: item.category.color.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(13),
                   ),
                   child: Icon(
                     item.category.icon,
                     color: item.category.color,
-                    size: 18,
+                    size: 19,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -96,18 +106,18 @@ class ExpenseDonutChart extends StatelessWidget {
                             child: Text(
                               item.category.label,
                               style: const TextStyle(
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.w700,
                                 fontSize: 14,
-                                color: Color(0xFF0F172A),
+                                color: PastelColors.ink,
                               ),
                             ),
                           ),
                           Text(
                             IdFormatters.rupiah(item.total),
                             style: const TextStyle(
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w800,
                               fontSize: 13.5,
-                              color: Color(0xFF0F172A),
+                              color: PastelColors.ink,
                             ),
                           ),
                         ],
@@ -118,26 +128,36 @@ class ExpenseDonutChart extends StatelessWidget {
                           Expanded(
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(99),
-                              child: LinearProgressIndicator(
-                                value: (item.percentage / 100).clamp(0.0, 1.0),
-                                minHeight: 6,
-                                backgroundColor: const Color(0xFFE2E8F0),
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                  item.category.color,
+                              child: TweenAnimationBuilder<double>(
+                                tween: Tween<double>(
+                                  begin: 0,
+                                  end: (item.percentage / 100).clamp(0.0, 1.0),
                                 ),
+                                duration: const Duration(milliseconds: 680),
+                                curve: Curves.easeOutCubic,
+                                builder: (context, val, _) {
+                                  return LinearProgressIndicator(
+                                    value: val,
+                                    minHeight: 7,
+                                    backgroundColor: const Color(0xFFF3ECE2),
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      item.category.color,
+                                    ),
+                                  );
+                                },
                               ),
                             ),
                           ),
                           const SizedBox(width: 10),
                           SizedBox(
-                            width: 44,
+                            width: 42,
                             child: Text(
                               '${item.percentage.toStringAsFixed(0)}%',
                               textAlign: TextAlign.right,
                               style: const TextStyle(
                                 fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF64748B),
+                                fontWeight: FontWeight.w700,
+                                color: PastelColors.muted,
                               ),
                             ),
                           ),
@@ -156,9 +176,10 @@ class ExpenseDonutChart extends StatelessWidget {
 }
 
 class _DonutPainter extends CustomPainter {
-  _DonutPainter({required this.items});
+  _DonutPainter({required this.items, required this.progress});
 
   final List<CategoryBreakdown> items;
+  final double progress;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -168,23 +189,23 @@ class _DonutPainter extends CustomPainter {
     final rect = Rect.fromCircle(center: center, radius: radius);
 
     final trackPaint = Paint()
-      ..color = const Color(0xFFE2E8F0)
+      ..color = const Color(0xFFF3ECE2)
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth;
     canvas.drawCircle(center, radius, trackPaint);
 
     double startAngle = -math.pi / 2;
-    const gap = 0.03;
+    const gap = 0.035;
 
     for (final item in items) {
-      final sweep = (item.percentage / 100) * (2 * math.pi);
-      if (sweep <= 0) continue;
+      final sweep = (item.percentage / 100) * (2 * math.pi) * progress;
+      if (sweep <= 0.005) continue;
       final drawSweep = items.length > 1 ? math.max(0.02, sweep - gap) : sweep;
       final paint = Paint()
         ..color = item.category.color
         ..style = PaintingStyle.stroke
         ..strokeWidth = strokeWidth
-        ..strokeCap = StrokeCap.butt;
+        ..strokeCap = StrokeCap.round;
       canvas.drawArc(rect, startAngle, drawSweep, false, paint);
       startAngle += sweep;
     }
@@ -192,7 +213,7 @@ class _DonutPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _DonutPainter oldDelegate) {
-    return oldDelegate.items != items;
+    return oldDelegate.items != items || oldDelegate.progress != progress;
   }
 }
 
@@ -218,7 +239,7 @@ class WeeklyCashflowBarChart extends StatelessWidget {
         child: Center(
           child: Text(
             'Belum ada aktivitas 7 hari terakhir.',
-            style: TextStyle(color: Color(0xFF64748B)),
+            style: TextStyle(color: PastelColors.muted),
           ),
         ),
       );
@@ -226,12 +247,12 @@ class WeeklyCashflowBarChart extends StatelessWidget {
 
     return Column(
       children: [
-        Row(
+        const Row(
           mainAxisAlignment: MainAxisAlignment.end,
-          children: const [
-            _LegendDot(color: Color(0xFF16A34A), label: 'Pemasukan'),
+          children: [
+            _LegendDot(color: PastelColors.income, label: 'Pemasukan'),
             SizedBox(width: 14),
-            _LegendDot(color: Color(0xFFDC2626), label: 'Pengeluaran'),
+            _LegendDot(color: PastelColors.expense, label: 'Pengeluaran'),
           ],
         ),
         const SizedBox(height: 16),
@@ -255,12 +276,12 @@ class WeeklyCashflowBarChart extends StatelessWidget {
                           children: [
                             _BarStick(
                               fraction: incomeFrac,
-                              color: const Color(0xFF16A34A),
+                              color: PastelColors.income,
                             ),
                             const SizedBox(width: 4),
                             _BarStick(
                               fraction: expenseFrac,
-                              color: const Color(0xFFDC2626),
+                              color: PastelColors.expense,
                             ),
                           ],
                         ),
@@ -271,15 +292,15 @@ class WeeklyCashflowBarChart extends StatelessWidget {
                       IdFormatters.dayShort(p.date),
                       style: const TextStyle(
                         fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF475569),
+                        fontWeight: FontWeight.w700,
+                        color: PastelColors.ink,
                       ),
                     ),
                     Text(
                       '${p.date.day}',
                       style: const TextStyle(
                         fontSize: 10.5,
-                        color: Color(0xFF94A3B8),
+                        color: PastelColors.muted,
                       ),
                     ),
                   ],
@@ -304,15 +325,22 @@ class _BarStick extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final height = fraction <= 0 ? 4.0 : (fraction * 124).clamp(8.0, 124.0);
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 280),
-      width: 10,
-      height: height,
-      decoration: BoxDecoration(
-        color: fraction <= 0 ? const Color(0xFFE2E8F0) : color,
-        borderRadius: BorderRadius.circular(5),
-      ),
+    final targetHeight =
+        fraction <= 0 ? 5.0 : (fraction * 124).clamp(10.0, 124.0);
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 5.0, end: targetHeight),
+      duration: const Duration(milliseconds: 650),
+      curve: Curves.easeOutBack,
+      builder: (context, h, _) {
+        return Container(
+          width: 11,
+          height: h.clamp(4.0, 124.0),
+          decoration: BoxDecoration(
+            color: fraction <= 0 ? const Color(0xFFF3ECE2) : color,
+            borderRadius: BorderRadius.circular(99),
+          ),
+        );
+      },
     );
   }
 }
@@ -333,7 +361,7 @@ class _LegendDot extends StatelessWidget {
           height: 10,
           decoration: BoxDecoration(
             color: color,
-            borderRadius: BorderRadius.circular(3),
+            borderRadius: BorderRadius.circular(99),
           ),
         ),
         const SizedBox(width: 6),
@@ -341,8 +369,8 @@ class _LegendDot extends StatelessWidget {
           label,
           style: const TextStyle(
             fontSize: 12,
-            color: Color(0xFF475569),
-            fontWeight: FontWeight.w600,
+            color: PastelColors.muted,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ],

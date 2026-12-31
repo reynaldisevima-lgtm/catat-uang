@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/finance_models.dart';
 import '../state/finance_store.dart';
+import '../theme/pastel_theme.dart';
 import '../utils/formatters.dart';
+import '../widgets/animated_icons.dart';
 import '../widgets/savings_sheets.dart';
 
 class SavingsScreen extends StatelessWidget {
@@ -23,7 +25,7 @@ class SavingsScreen extends StatelessWidget {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFDC2626),
+              backgroundColor: PastelColors.expense,
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('Hapus'),
@@ -46,14 +48,14 @@ class SavingsScreen extends StatelessWidget {
       slivers: [
         const SliverAppBar(
           pinned: true,
-          backgroundColor: Color(0xFFF5F7FA),
+          backgroundColor: PastelColors.creamBg,
           surfaceTintColor: Colors.transparent,
           title: Text(
             'Tabungan & Target',
             style: TextStyle(
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w900,
               fontSize: 22,
-              color: Color(0xFF0F172A),
+              color: PastelColors.ink,
             ),
           ),
         ),
@@ -64,14 +66,21 @@ class SavingsScreen extends StatelessWidget {
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [Color(0xFFD97706), Color(0xFFB45309)],
+                  colors: [
+                    PastelColors.butterYellow,
+                    PastelColors.peachStart,
+                  ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadius.circular(26),
+                border: Border.all(
+                  color: const Color(0xFFF6DFA6),
+                  width: 1.2,
+                ),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFFD97706).withValues(alpha: 0.24),
+                    color: PastelColors.savings.withValues(alpha: 0.16),
                     blurRadius: 16,
                     offset: const Offset(0, 8),
                   ),
@@ -80,54 +89,85 @@ class SavingsScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Total Tabungan Terkumpul',
-                    style: TextStyle(
-                      color: Color(0xFFFEF3C7),
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    IdFormatters.rupiah(totalSaved),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                    ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Total Tabungan Terkumpul',
+                              style: TextStyle(
+                                color: PastelColors.muted,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            AnimatedBalanceText(
+                              amount: totalSaved,
+                              style: const TextStyle(
+                                color: PastelColors.ink,
+                                fontSize: 27,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const AnimatedPastelMascot(size: 60),
+                    ],
                   ),
                   const SizedBox(height: 14),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(99),
-                    child: LinearProgressIndicator(
-                      value: overallProgress,
-                      minHeight: 8,
-                      backgroundColor: Colors.white.withValues(alpha: 0.25),
-                      valueColor:
-                          const AlwaysStoppedAnimation<Color>(Colors.white),
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween<double>(end: overallProgress),
+                      duration: const Duration(milliseconds: 600),
+                      curve: Curves.easeOutCubic,
+                      builder: (context, val, _) {
+                        return LinearProgressIndicator(
+                          value: val,
+                          minHeight: 9,
+                          backgroundColor: Colors.white.withValues(alpha: 0.7),
+                          valueColor: const AlwaysStoppedAnimation<Color>(
+                            PastelColors.savings,
+                          ),
+                        );
+                      },
                     ),
                   ),
                   const SizedBox(height: 8),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        '${goals.length} target tabungan',
-                        style: const TextStyle(
-                          color: Color(0xFFFEF3C7),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                      Expanded(
+                        child: Text(
+                          '${goals.length} target tabungan',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: PastelColors.muted,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
-                      Text(
-                        totalTarget > 0
-                            ? '${(overallProgress * 100).toStringAsFixed(0)}% dari ${IdFormatters.compactRupiah(totalTarget)}'
-                            : 'Belum ada target',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          totalTarget > 0
+                              ? '${(overallProgress * 100).toStringAsFixed(0)}% dari ${IdFormatters.compactRupiah(totalTarget)}'
+                              : 'Belum ada target',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: const TextStyle(
+                            color: PastelColors.ink,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
                     ],
@@ -138,40 +178,28 @@ class SavingsScreen extends StatelessWidget {
           ),
         ),
         if (goals.isEmpty)
-          SliverFillRemaining(
+          const SliverFillRemaining(
             hasScrollBody: false,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+              padding: EdgeInsets.symmetric(horizontal: 28, vertical: 32),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Container(
-                    width: 68,
-                    height: 68,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFD97706).withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Icon(
-                      Icons.savings_rounded,
-                      size: 34,
-                      color: Color(0xFFD97706),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  const Text(
+                  AnimatedPastelMascot(size: 76),
+                  SizedBox(height: 12),
+                  Text(
                     'Belum ada target tabungan',
                     style: TextStyle(
                       fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF0F172A),
+                      fontWeight: FontWeight.w800,
+                      color: PastelColors.ink,
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  const Text(
+                  SizedBox(height: 6),
+                  Text(
                     'Buat celengan untuk dana darurat, gadget baru, liburan, atau impianmu lainnya.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Color(0xFF64748B), height: 1.4),
+                    style: TextStyle(color: PastelColors.muted, height: 1.4),
                   ),
                 ],
               ),
@@ -190,9 +218,9 @@ class SavingsScreen extends StatelessWidget {
                 return Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    color: PastelColors.cardBg,
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: PastelColors.cardBorder),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -204,7 +232,7 @@ class SavingsScreen extends StatelessWidget {
                             height: 44,
                             decoration: BoxDecoration(
                               color: opt.color.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(13),
+                              borderRadius: BorderRadius.circular(15),
                             ),
                             child: Icon(opt.icon, color: opt.color, size: 22),
                           ),
@@ -221,18 +249,18 @@ class SavingsScreen extends StatelessWidget {
                                         style: const TextStyle(
                                           fontWeight: FontWeight.w800,
                                           fontSize: 15.5,
-                                          color: Color(0xFF0F172A),
+                                          color: PastelColors.ink,
                                         ),
                                       ),
                                     ),
                                     if (g.isReached)
                                       Container(
                                         padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
+                                          horizontal: 9,
                                           vertical: 3,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFFDCFCE7),
+                                          color: PastelColors.incomeSoft,
                                           borderRadius:
                                               BorderRadius.circular(99),
                                         ),
@@ -240,8 +268,8 @@ class SavingsScreen extends StatelessWidget {
                                           'Tercapai!',
                                           style: TextStyle(
                                             fontSize: 11,
-                                            fontWeight: FontWeight.w700,
-                                            color: Color(0xFF15803D),
+                                            fontWeight: FontWeight.w800,
+                                            color: PastelColors.income,
                                           ),
                                         ),
                                       ),
@@ -253,7 +281,7 @@ class SavingsScreen extends StatelessWidget {
                                     g.note,
                                     style: const TextStyle(
                                       fontSize: 12.5,
-                                      color: Color(0xFF64748B),
+                                      color: PastelColors.muted,
                                     ),
                                   ),
                                 ],
@@ -264,22 +292,31 @@ class SavingsScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 14),
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            IdFormatters.rupiah(g.savedAmount),
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w800,
-                              color: opt.color,
+                          Expanded(
+                            child: Text(
+                              IdFormatters.rupiah(g.savedAmount),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w900,
+                                color: opt.color,
+                              ),
                             ),
                           ),
-                          Text(
-                            'Target ${IdFormatters.rupiah(g.targetAmount)}',
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF64748B),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              'Target ${IdFormatters.rupiah(g.targetAmount)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.end,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: PastelColors.muted,
+                              ),
                             ),
                           ),
                         ],
@@ -287,34 +324,47 @@ class SavingsScreen extends StatelessWidget {
                       const SizedBox(height: 8),
                       ClipRRect(
                         borderRadius: BorderRadius.circular(99),
-                        child: LinearProgressIndicator(
-                          value: g.progress,
-                          minHeight: 8,
-                          backgroundColor: const Color(0xFFE2E8F0),
-                          valueColor: AlwaysStoppedAnimation<Color>(opt.color),
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween<double>(end: g.progress),
+                          duration: const Duration(milliseconds: 520),
+                          curve: Curves.easeOutCubic,
+                          builder: (context, val, _) {
+                            return LinearProgressIndicator(
+                              value: val,
+                              minHeight: 8,
+                              backgroundColor: const Color(0xFFF3ECE2),
+                              valueColor:
+                                  AlwaysStoppedAnimation<Color>(opt.color),
+                            );
+                          },
                         ),
                       ),
                       const SizedBox(height: 8),
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            '${(g.progress * 100).toStringAsFixed(0)}% · Kurang ${IdFormatters.compactRupiah(g.remainingAmount)}',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF64748B),
-                              fontWeight: FontWeight.w600,
+                          Expanded(
+                            child: Text(
+                              '${(g.progress * 100).toStringAsFixed(0)}% · Kurang ${IdFormatters.compactRupiah(g.remainingAmount)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: PastelColors.muted,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
-                          if (g.targetDate != null)
+                          if (g.targetDate != null) ...[
+                            const SizedBox(width: 8),
                             Text(
                               IdFormatters.shortDate(g.targetDate!),
                               style: const TextStyle(
                                 fontSize: 12,
-                                color: Color(0xFF64748B),
+                                color: PastelColors.muted,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
+                          ],
                         ],
                       ),
                       const SizedBox(height: 12),
@@ -362,7 +412,7 @@ class SavingsScreen extends StatelessWidget {
                             icon: const Icon(
                               Icons.delete_outline_rounded,
                               size: 19,
-                              color: Color(0xFF94A3B8),
+                              color: Color(0xFFB5A79D),
                             ),
                           ),
                         ],

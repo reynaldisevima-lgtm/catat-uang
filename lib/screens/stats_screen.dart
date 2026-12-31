@@ -1,7 +1,9 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/finance_models.dart';
 import '../state/finance_store.dart';
+import '../theme/pastel_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/charts.dart';
 
@@ -19,6 +21,7 @@ class _StatsScreenState extends State<StatsScreen> {
   DateTime _anchorDate = DateTime.now();
 
   void _stepDate(int delta) {
+    HapticFeedback.selectionClick();
     setState(() {
       if (_period == PeriodFilter.daily) {
         _anchorDate = _anchorDate.add(Duration(days: delta));
@@ -47,14 +50,14 @@ class _StatsScreenState extends State<StatsScreen> {
       slivers: [
         const SliverAppBar(
           pinned: true,
-          backgroundColor: Color(0xFFF5F7FA),
+          backgroundColor: PastelColors.creamBg,
           surfaceTintColor: Colors.transparent,
           title: Text(
             'Statistik & Grafik',
             style: TextStyle(
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w900,
               fontSize: 22,
-              color: Color(0xFF0F172A),
+              color: PastelColors.ink,
             ),
           ),
         ),
@@ -79,19 +82,23 @@ class _StatsScreenState extends State<StatsScreen> {
                   ),
                 ],
                 selected: {_period},
-                onSelectionChanged: (s) => setState(() {
-                  _period = s.first;
-                  _anchorDate = DateTime.now();
-                }),
+                onSelectionChanged: (s) {
+                  HapticFeedback.selectionClick();
+                  setState(() {
+                    _period = s.first;
+                    _anchorDate = DateTime.now();
+                  });
+                },
               ),
               if (_period != PeriodFilter.all) ...[
                 const SizedBox(height: 10),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    color: PastelColors.cardBg,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: PastelColors.cardBorder),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -105,8 +112,8 @@ class _StatsScreenState extends State<StatsScreen> {
                             ? IdFormatters.groupDateLabel(_anchorDate)
                             : IdFormatters.monthYear(_anchorDate),
                         style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF0F172A),
+                          fontWeight: FontWeight.w800,
+                          color: PastelColors.ink,
                         ),
                       ),
                       IconButton(
@@ -124,7 +131,8 @@ class _StatsScreenState extends State<StatsScreen> {
                     child: _StatCard(
                       label: 'Pemasukan',
                       value: IdFormatters.rupiah(totalIncome),
-                      accent: const Color(0xFF16A34A),
+                      bg: PastelColors.incomeSoft,
+                      accent: PastelColors.income,
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -132,7 +140,8 @@ class _StatsScreenState extends State<StatsScreen> {
                     child: _StatCard(
                       label: 'Pengeluaran',
                       value: IdFormatters.rupiah(totalExpense),
-                      accent: const Color(0xFFDC2626),
+                      bg: PastelColors.expenseSoft,
+                      accent: PastelColors.expense,
                     ),
                   ),
                 ],
@@ -141,45 +150,49 @@ class _StatsScreenState extends State<StatsScreen> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  color: PastelColors.cardBg,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: PastelColors.cardBorder),
                 ),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Selisih Arus Kas',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: Color(0xFF64748B),
-                            fontWeight: FontWeight.w600,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Selisih Arus Kas',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: PastelColors.muted,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          IdFormatters.rupiah(net, showSign: true),
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: net >= 0
-                                ? const Color(0xFF16A34A)
-                                : const Color(0xFFDC2626),
+                          const SizedBox(height: 4),
+                          Text(
+                            IdFormatters.rupiah(net, showSign: true),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900,
+                              color: net >= 0
+                                  ? PastelColors.income
+                                  : PastelColors.expense,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
+                    const SizedBox(width: 10),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
+                        horizontal: 14,
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(12),
+                        color: PastelColors.butterYellow,
+                        borderRadius: BorderRadius.circular(14),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
@@ -188,15 +201,16 @@ class _StatsScreenState extends State<StatsScreen> {
                             'Rasio Hemat',
                             style: TextStyle(
                               fontSize: 11,
-                              color: Color(0xFF64748B),
+                              color: PastelColors.muted,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           Text(
                             '${savingsRate.toStringAsFixed(0)}%',
                             style: const TextStyle(
                               fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF0F172A),
+                              fontWeight: FontWeight.w900,
+                              color: PastelColors.ink,
                             ),
                           ),
                         ],
@@ -232,11 +246,13 @@ class _StatCard extends StatelessWidget {
   const _StatCard({
     required this.label,
     required this.value,
+    required this.bg,
     required this.accent,
   });
 
   final String label;
   final String value;
+  final Color bg;
   final Color accent;
 
   @override
@@ -244,9 +260,9 @@ class _StatCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        color: bg.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: bg),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -255,8 +271,8 @@ class _StatCard extends StatelessWidget {
             label,
             style: const TextStyle(
               fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF64748B),
+              fontWeight: FontWeight.w700,
+              color: PastelColors.muted,
             ),
           ),
           const SizedBox(height: 6),
@@ -266,7 +282,7 @@ class _StatCard extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 16,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w900,
               color: accent,
             ),
           ),
@@ -292,9 +308,9 @@ class _ChartSectionCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        color: PastelColors.cardBg,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: PastelColors.cardBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -304,7 +320,7 @@ class _ChartSectionCard extends StatelessWidget {
             style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
-              color: Color(0xFF0F172A),
+              color: PastelColors.ink,
             ),
           ),
           const SizedBox(height: 3),
@@ -312,7 +328,7 @@ class _ChartSectionCard extends StatelessWidget {
             subtitle,
             style: const TextStyle(
               fontSize: 12.5,
-              color: Color(0xFF64748B),
+              color: PastelColors.muted,
             ),
           ),
           const SizedBox(height: 18),

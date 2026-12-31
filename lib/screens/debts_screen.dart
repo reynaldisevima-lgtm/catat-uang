@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/finance_models.dart';
 import '../state/finance_store.dart';
+import '../theme/pastel_theme.dart';
 import '../utils/formatters.dart';
+import '../widgets/animated_icons.dart';
 import '../widgets/debt_sheets.dart';
 
 class DebtsScreen extends StatefulWidget {
@@ -31,7 +33,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFDC2626),
+              backgroundColor: PastelColors.expense,
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('Hapus'),
@@ -54,14 +56,14 @@ class _DebtsScreenState extends State<DebtsScreen> {
       slivers: [
         const SliverAppBar(
           pinned: true,
-          backgroundColor: Color(0xFFF5F7FA),
+          backgroundColor: PastelColors.creamBg,
           surfaceTintColor: Colors.transparent,
           title: Text(
             'Hutang & Piutang',
             style: TextStyle(
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w900,
               fontSize: 22,
-              color: Color(0xFF0F172A),
+              color: PastelColors.ink,
             ),
           ),
         ),
@@ -78,7 +80,8 @@ class _DebtsScreenState extends State<DebtsScreen> {
                         title: 'Hutang Saya',
                         subtitle: 'Harus dibayar',
                         amount: widget.store.totalRemainingOwe,
-                        color: const Color(0xFFDC2626),
+                        bg: PastelColors.expenseSoft,
+                        color: PastelColors.expense,
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -87,7 +90,8 @@ class _DebtsScreenState extends State<DebtsScreen> {
                         title: 'Piutang',
                         subtitle: 'Akan diterima',
                         amount: widget.store.totalRemainingOwedToMe,
-                        color: const Color(0xFF16A34A),
+                        bg: PastelColors.incomeSoft,
+                        color: PastelColors.income,
                       ),
                     ),
                   ],
@@ -133,7 +137,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
                         _showSettled
                             ? Icons.visibility_rounded
                             : Icons.visibility_off_rounded,
-                        color: const Color(0xFF475569),
+                        color: PastelColors.muted,
                       ),
                     ),
                   ],
@@ -143,40 +147,28 @@ class _DebtsScreenState extends State<DebtsScreen> {
           ),
         ),
         if (debts.isEmpty)
-          SliverFillRemaining(
+          const SliverFillRemaining(
             hasScrollBody: false,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+              padding: EdgeInsets.symmetric(horizontal: 28, vertical: 32),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Container(
-                    width: 68,
-                    height: 68,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0F766E).withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Icon(
-                      Icons.handshake_rounded,
-                      size: 34,
-                      color: Color(0xFF0F766E),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  const Text(
+                  AnimatedPastelMascot(size: 74),
+                  SizedBox(height: 12),
+                  Text(
                     'Belum ada catatan hutang / piutang',
                     style: TextStyle(
                       fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF0F172A),
+                      fontWeight: FontWeight.w800,
+                      color: PastelColors.ink,
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  const Text(
+                  SizedBox(height: 6),
+                  Text(
                     'Catat pinjaman atau piutang agar cicilan dan tanggal jatuh temponya mudah dipantau.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Color(0xFF64748B), height: 1.4),
+                    style: TextStyle(color: PastelColors.muted, height: 1.4),
                   ),
                 ],
               ),
@@ -192,20 +184,18 @@ class _DebtsScreenState extends State<DebtsScreen> {
                 final d = debts[i];
                 final isOwe = d.type == DebtType.owe;
                 final accent = d.isSettled
-                    ? const Color(0xFF64748B)
-                    : (isOwe
-                        ? const Color(0xFFDC2626)
-                        : const Color(0xFF16A34A));
+                    ? PastelColors.muted
+                    : (isOwe ? PastelColors.expense : PastelColors.income);
 
                 return Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
+                    color: PastelColors.cardBg,
+                    borderRadius: BorderRadius.circular(24),
                     border: Border.all(
                       color: d.isOverdue
                           ? const Color(0xFFFCA5A5)
-                          : const Color(0xFFE2E8F0),
+                          : PastelColors.cardBorder,
                     ),
                   ),
                   child: Column(
@@ -214,11 +204,11 @@ class _DebtsScreenState extends State<DebtsScreen> {
                       Row(
                         children: [
                           Container(
-                            width: 40,
-                            height: 40,
+                            width: 42,
+                            height: 42,
                             decoration: BoxDecoration(
-                              color: accent.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(12),
+                              color: accent.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(14),
                             ),
                             child: Icon(
                               isOwe
@@ -241,30 +231,30 @@ class _DebtsScreenState extends State<DebtsScreen> {
                                         style: const TextStyle(
                                           fontWeight: FontWeight.w800,
                                           fontSize: 15.5,
-                                          color: Color(0xFF0F172A),
+                                          color: PastelColors.ink,
                                         ),
                                       ),
                                     ),
                                     Container(
                                       padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
+                                        horizontal: 9,
                                         vertical: 3,
                                       ),
                                       decoration: BoxDecoration(
                                         color: d.isSettled
-                                            ? const Color(0xFFDCFCE7)
-                                            : accent.withValues(alpha: 0.12),
+                                            ? PastelColors.incomeSoft
+                                            : accent.withValues(alpha: 0.14),
                                         borderRadius: BorderRadius.circular(99),
                                       ),
                                       child: Text(
                                         d.isSettled
-                                            ? 'Lunas'
+                                            ? 'Lunas!'
                                             : (isOwe ? 'Hutang' : 'Piutang'),
                                         style: TextStyle(
                                           fontSize: 11,
-                                          fontWeight: FontWeight.w700,
+                                          fontWeight: FontWeight.w800,
                                           color: d.isSettled
-                                              ? const Color(0xFF15803D)
+                                              ? PastelColors.income
                                               : accent,
                                         ),
                                       ),
@@ -277,7 +267,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
                                     d.note,
                                     style: const TextStyle(
                                       fontSize: 12.5,
-                                      color: Color(0xFF64748B),
+                                      color: PastelColors.muted,
                                     ),
                                   ),
                                 ],
@@ -297,14 +287,14 @@ class _DebtsScreenState extends State<DebtsScreen> {
                                 'Sisa Tagihan',
                                 style: TextStyle(
                                   fontSize: 11.5,
-                                  color: Color(0xFF64748B),
+                                  color: PastelColors.muted,
                                 ),
                               ),
                               Text(
                                 IdFormatters.rupiah(d.remainingAmount),
                                 style: TextStyle(
                                   fontSize: 17,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w900,
                                   color: accent,
                                 ),
                               ),
@@ -317,7 +307,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
                                 'Total Awal',
                                 style: TextStyle(
                                   fontSize: 11.5,
-                                  color: Color(0xFF64748B),
+                                  color: PastelColors.muted,
                                 ),
                               ),
                               Text(
@@ -325,7 +315,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
                                 style: const TextStyle(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w700,
-                                  color: Color(0xFF334155),
+                                  color: PastelColors.ink,
                                 ),
                               ),
                             ],
@@ -335,40 +325,57 @@ class _DebtsScreenState extends State<DebtsScreen> {
                       const SizedBox(height: 10),
                       ClipRRect(
                         borderRadius: BorderRadius.circular(99),
-                        child: LinearProgressIndicator(
-                          value: d.progress,
-                          minHeight: 7,
-                          backgroundColor: const Color(0xFFE2E8F0),
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            d.isSettled ? const Color(0xFF16A34A) : accent,
-                          ),
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween<double>(end: d.progress),
+                          duration: const Duration(milliseconds: 520),
+                          curve: Curves.easeOutCubic,
+                          builder: (context, val, _) {
+                            return LinearProgressIndicator(
+                              value: val,
+                              minHeight: 8,
+                              backgroundColor: const Color(0xFFF3ECE2),
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                d.isSettled ? PastelColors.income : accent,
+                              ),
+                            );
+                          },
                         ),
                       ),
                       const SizedBox(height: 8),
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            'Terbayar ${(d.progress * 100).toStringAsFixed(0)}% (${IdFormatters.compactRupiah(d.paidAmount)})',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF64748B),
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          if (d.dueDate != null)
-                            Text(
-                              d.isOverdue
-                                  ? 'Lewat tempo: ${IdFormatters.shortDate(d.dueDate!)}'
-                                  : 'Tempo: ${IdFormatters.shortDate(d.dueDate!)}',
-                              style: TextStyle(
+                          Expanded(
+                            child: Text(
+                              'Terbayar ${(d.progress * 100).toStringAsFixed(0)}% (${IdFormatters.compactRupiah(d.paidAmount)})',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
                                 fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: d.isOverdue
-                                    ? const Color(0xFFDC2626)
-                                    : const Color(0xFF64748B),
+                                color: PastelColors.muted,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
+                          ),
+                          if (d.dueDate != null) ...[
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                d.isOverdue
+                                    ? 'Lewat tempo: ${IdFormatters.shortDate(d.dueDate!)}'
+                                    : 'Tempo: ${IdFormatters.shortDate(d.dueDate!)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.end,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: d.isOverdue
+                                      ? PastelColors.expense
+                                      : PastelColors.muted,
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                       const SizedBox(height: 12),
@@ -382,7 +389,8 @@ class _DebtsScreenState extends State<DebtsScreen> {
                                   store: widget.store,
                                   record: d,
                                 ),
-                                icon: const Icon(Icons.payments_rounded, size: 17),
+                                icon:
+                                    const Icon(Icons.payments_rounded, size: 17),
                                 label: Text(
                                   isOwe ? 'Bayar / Cicil' : 'Terima Bayar',
                                 ),
@@ -404,7 +412,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
                             icon: const Icon(
                               Icons.delete_outline_rounded,
                               size: 19,
-                              color: Color(0xFF94A3B8),
+                              color: Color(0xFFB5A79D),
                             ),
                           ),
                         ],
@@ -425,12 +433,14 @@ class _DebtSummaryCard extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.amount,
+    required this.bg,
     required this.color,
   });
 
   final String title;
   final String subtitle;
   final int amount;
+  final Color bg;
   final Color color;
 
   @override
@@ -438,9 +448,9 @@ class _DebtSummaryCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        color: bg.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: bg),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -449,13 +459,13 @@ class _DebtSummaryCard extends StatelessWidget {
             title,
             style: const TextStyle(
               fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF0F172A),
+              fontWeight: FontWeight.w800,
+              color: PastelColors.ink,
             ),
           ),
           Text(
             subtitle,
-            style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+            style: const TextStyle(fontSize: 11, color: PastelColors.muted),
           ),
           const SizedBox(height: 8),
           Text(
@@ -464,7 +474,7 @@ class _DebtSummaryCard extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 15.5,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w900,
               color: color,
             ),
           ),

@@ -1,8 +1,11 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/finance_models.dart';
 import '../state/finance_store.dart';
+import '../theme/pastel_theme.dart';
 import '../utils/formatters.dart';
+import '../widgets/animated_icons.dart';
 import '../widgets/family_book_sheet.dart';
 import '../widgets/receipt_scanner_sheet.dart';
 import '../widgets/transaction_sheet.dart';
@@ -27,6 +30,7 @@ class _HomeScreenState extends State<HomeScreen> {
   TransactionType? _typeFilter;
 
   void _stepDate(int delta) {
+    HapticFeedback.selectionClick();
     setState(() {
       if (_period == PeriodFilter.daily) {
         _anchorDate = _anchorDate.add(Duration(days: delta));
@@ -48,6 +52,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _scanReceiptFlow() async {
+    HapticFeedback.lightImpact();
     final parsed = await showReceiptScannerSheet(context);
     if (parsed == null || !mounted) return;
     await showTransactionSheet(
@@ -72,7 +77,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFDC2626),
+              backgroundColor: PastelColors.expense,
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('Hapus'),
@@ -113,45 +118,54 @@ class _HomeScreenState extends State<HomeScreen> {
     final groupKeys = grouped.keys.toList()..sort((a, b) => b.compareTo(a));
 
     return RefreshIndicator(
+      color: PastelColors.mintDeep,
       onRefresh: () => widget.store.syncNow(),
       child: CustomScrollView(
         slivers: [
           SliverAppBar(
             pinned: true,
-            backgroundColor: const Color(0xFFF5F7FA),
+            backgroundColor: PastelColors.creamBg,
             surfaceTintColor: Colors.transparent,
-            title: const Text(
-              'CatatUang',
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 22,
-                color: Color(0xFF0F172A),
-              ),
+            title: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'CatatUang',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 22,
+                    color: PastelColors.ink,
+                    letterSpacing: -0.4,
+                  ),
+                ),
+              ],
             ),
             actions: [
               IconButton(
                 tooltip: 'Baca Nota',
                 onPressed: _scanReceiptFlow,
-                icon: const Icon(
-                  Icons.document_scanner_rounded,
-                  color: Color(0xFF0F766E),
-                ),
+                icon: const AnimatedScanReceiptIcon(size: 22),
               ),
               IconButton(
                 tooltip: 'Buku Keluarga Suami–Istri',
-                onPressed: () =>
-                    showFamilyBookSheet(context, store: widget.store),
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  showFamilyBookSheet(context, store: widget.store);
+                },
                 icon: Icon(
                   widget.store.isUsingSharedCloudBook
                       ? Icons.cloud_done_rounded
-                      : Icons.people_alt_outlined,
+                      : Icons.people_alt_rounded,
                   color: widget.store.isUsingSharedCloudBook
-                      ? const Color(0xFF0F766E)
-                      : const Color(0xFF334155),
+                      ? PastelColors.mintDeep
+                      : PastelColors.muted,
                 ),
               ),
               PopupMenuButton<String>(
-                icon: const Icon(Icons.more_horiz_rounded),
+                icon: const Icon(
+                  Icons.more_horiz_rounded,
+                  color: PastelColors.ink,
+                ),
                 onSelected: (val) async {
                   if (val == 'sample') {
                     await widget.store.loadSampleData();
@@ -170,7 +184,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           FilledButton(
                             style: FilledButton.styleFrom(
-                              backgroundColor: const Color(0xFFDC2626),
+                              backgroundColor: PastelColors.expense,
                             ),
                             onPressed: () => Navigator.of(ctx).pop(true),
                             child: const Text('Hapus Semua'),
@@ -200,33 +214,43 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Family Book & Receipt quick action banner
+                  // Family Book & Animated Baca Nota pill bar
                   Row(
                     children: [
                       Expanded(
                         child: InkWell(
-                          onTap: () =>
-                              showFamilyBookSheet(context, store: widget.store),
-                          borderRadius: BorderRadius.circular(14),
+                          onTap: () {
+                            HapticFeedback.lightImpact();
+                            showFamilyBookSheet(context, store: widget.store);
+                          },
+                          borderRadius: BorderRadius.circular(18),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 9,
+                              horizontal: 13,
+                              vertical: 10,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(14),
+                              color: PastelColors.cardBg,
+                              borderRadius: BorderRadius.circular(18),
                               border:
-                                  Border.all(color: const Color(0xFFE2E8F0)),
+                                  Border.all(color: PastelColors.cardBorder),
                             ),
                             child: Row(
                               children: [
-                                Icon(
-                                  widget.store.isUsingSharedCloudBook
-                                      ? Icons.people_alt_rounded
-                                      : Icons.book_rounded,
-                                  size: 16,
-                                  color: const Color(0xFF0F766E),
+                                Container(
+                                  width: 24,
+                                  height: 24,
+                                  decoration: BoxDecoration(
+                                    color: PastelColors.mintSoft,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Icon(
+                                    widget.store.isUsingSharedCloudBook
+                                        ? Icons.people_alt_rounded
+                                        : Icons.book_rounded,
+                                    size: 14,
+                                    color: PastelColors.mintDeep,
+                                  ),
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
@@ -237,14 +261,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                     style: const TextStyle(
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w700,
-                                      color: Color(0xFF0F172A),
+                                      color: PastelColors.ink,
                                     ),
                                   ),
                                 ),
                                 const Icon(
                                   Icons.chevron_right_rounded,
                                   size: 18,
-                                  color: Color(0xFF94A3B8),
+                                  color: PastelColors.muted,
                                 ),
                               ],
                             ),
@@ -254,31 +278,30 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(width: 8),
                       InkWell(
                         onTap: _scanReceiptFlow,
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(18),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 9,
+                            horizontal: 13,
+                            vertical: 10,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF0F766E)
-                                .withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(14),
+                            color: PastelColors.skyMint,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: PastelColors.mintPrimary
+                                  .withValues(alpha: 0.28),
+                            ),
                           ),
                           child: const Row(
                             children: [
-                              Icon(
-                                Icons.document_scanner_rounded,
-                                size: 16,
-                                color: Color(0xFF0F766E),
-                              ),
+                              AnimatedScanReceiptIcon(size: 18),
                               SizedBox(width: 6),
                               Text(
                                 'Baca Nota',
                                 style: TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w800,
-                                  color: Color(0xFF0F766E),
+                                  color: PastelColors.mintDeep,
                                 ),
                               ),
                             ],
@@ -288,20 +311,27 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  // Balance hero card
+
+                  // Playful Pastel Hero Card with animated mascot & count-up balance
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [Color(0xFF0F766E), Color(0xFF115E59)],
+                        colors: [
+                          PastelColors.peachStart,
+                          PastelColors.blushEnd,
+                        ],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
-                      borderRadius: BorderRadius.circular(22),
+                      borderRadius: BorderRadius.circular(26),
+                      border: Border.all(
+                        color: const Color(0xFFF6D5C8),
+                        width: 1.2,
+                      ),
                       boxShadow: [
                         BoxShadow(
-                          color:
-                              const Color(0xFF0F766E).withValues(alpha: 0.25),
+                          color: const Color(0xFFF4A29E).withValues(alpha: 0.18),
                           blurRadius: 18,
                           offset: const Offset(0, 8),
                         ),
@@ -310,42 +340,60 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Total Saldo Bersih',
-                          style: TextStyle(
-                            color: Color(0xFFCCFBF1),
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Total Saldo Bersih',
+                                    style: TextStyle(
+                                      color: PastelColors.muted,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  AnimatedBalanceText(
+                                    amount: netBalance,
+                                    style: const TextStyle(
+                                      color: PastelColors.ink,
+                                      fontSize: 28,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: -0.6,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            const AnimatedPastelMascot(size: 62),
+                          ],
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          IdFormatters.rupiah(netBalance),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 30,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.5,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 14),
                         Row(
                           children: [
                             Expanded(
                               child: _HeroMiniStat(
                                 icon: Icons.arrow_downward_rounded,
-                                iconColor: const Color(0xFF86EFAC),
+                                badgeBg: PastelColors.incomeSoft,
+                                iconColor: PastelColors.income,
                                 label: 'Pemasukan',
                                 value: IdFormatters.rupiah(periodIncome),
+                                valueColor: PastelColors.income,
                               ),
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: 10),
                             Expanded(
                               child: _HeroMiniStat(
                                 icon: Icons.arrow_upward_rounded,
-                                iconColor: const Color(0xFFFCA5A5),
+                                badgeBg: PastelColors.expenseSoft,
+                                iconColor: PastelColors.expense,
                                 label: 'Pengeluaran',
                                 value: IdFormatters.rupiah(periodExpense),
+                                valueColor: PastelColors.expense,
                               ),
                             ),
                           ],
@@ -354,13 +402,15 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  // Quick shortcuts to Debts & Savings
+
+                  // Pastel Quick Summary Cards
                   Row(
                     children: [
                       Expanded(
                         child: _QuickSummaryCard(
                           icon: Icons.savings_rounded,
-                          color: const Color(0xFFD97706),
+                          bgColor: PastelColors.butterYellow,
+                          color: PastelColors.savings,
                           label: 'Tabungan',
                           value: IdFormatters.compactRupiah(
                             widget.store.totalSavings,
@@ -372,7 +422,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       Expanded(
                         child: _QuickSummaryCard(
                           icon: Icons.handshake_rounded,
-                          color: const Color(0xFFDC2626),
+                          bgColor: PastelColors.lavenderSoft,
+                          color: const Color(0xFF7C3AED),
                           label: 'Sisa Hutang',
                           value: IdFormatters.compactRupiah(
                             widget.store.totalRemainingOwe,
@@ -384,7 +435,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       Expanded(
                         child: _QuickSummaryCard(
                           icon: Icons.payments_rounded,
-                          color: const Color(0xFF16A34A),
+                          bgColor: PastelColors.mintSoft,
+                          color: PastelColors.income,
                           label: 'Piutang',
                           value: IdFormatters.compactRupiah(
                             widget.store.totalRemainingOwedToMe,
@@ -395,6 +447,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                   const SizedBox(height: 14),
+
                   // Period Filter
                   SegmentedButton<PeriodFilter>(
                     showSelectedIcon: false,
@@ -414,6 +467,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                     selected: {_period},
                     onSelectionChanged: (set) {
+                      HapticFeedback.selectionClick();
                       setState(() {
                         _period = set.first;
                         _anchorDate = DateTime.now();
@@ -428,9 +482,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        color: PastelColors.cardBg,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: PastelColors.cardBorder),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -442,9 +496,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           Text(
                             _periodLabel(),
                             style: const TextStyle(
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w800,
                               fontSize: 14,
-                              color: Color(0xFF0F172A),
+                              color: PastelColors.ink,
                             ),
                           ),
                           IconButton(
@@ -456,27 +510,30 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ],
                   const SizedBox(height: 12),
+
                   // Type Filter chips
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
                       _FilterChipPill(
                         label: 'Semua (${periodItems.length})',
                         selected: _typeFilter == null,
                         onTap: () => setState(() => _typeFilter = null),
                       ),
-                      const SizedBox(width: 8),
                       _FilterChipPill(
                         label: 'Keluar',
                         selected: _typeFilter == TransactionType.expense,
                         onTap: () => setState(
-                            () => _typeFilter = TransactionType.expense),
+                          () => _typeFilter = TransactionType.expense,
+                        ),
                       ),
-                      const SizedBox(width: 8),
                       _FilterChipPill(
                         label: 'Masuk',
                         selected: _typeFilter == TransactionType.income,
                         onTap: () => setState(
-                            () => _typeFilter = TransactionType.income),
+                          () => _typeFilter = TransactionType.income,
+                        ),
                       ),
                     ],
                   ),
@@ -489,37 +546,25 @@ class _HomeScreenState extends State<HomeScreen> {
               hasScrollBody: false,
               child: Padding(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+                    const EdgeInsets.symmetric(horizontal: 28, vertical: 28),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Container(
-                      width: 68,
-                      height: 68,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0F766E).withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Icon(
-                        Icons.receipt_long_rounded,
-                        size: 34,
-                        color: Color(0xFF0F766E),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
+                    const AnimatedPastelMascot(size: 76),
+                    const SizedBox(height: 12),
                     const Text(
                       'Belum ada transaksi',
                       style: TextStyle(
                         fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF0F172A),
+                        fontWeight: FontWeight.w800,
+                        color: PastelColors.ink,
                       ),
                     ),
                     const SizedBox(height: 6),
                     const Text(
                       'Tekan + Catat atau Baca Nota untuk mulai mencatat pemasukan & pengeluaran bersama.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Color(0xFF64748B), height: 1.4),
+                      style: TextStyle(color: PastelColors.muted, height: 1.4),
                     ),
                     if (widget.store.transactions.isEmpty) ...[
                       const SizedBox(height: 16),
@@ -561,24 +606,28 @@ class _HomeScreenState extends State<HomeScreen> {
                             vertical: 6,
                           ),
                           child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(
-                                IdFormatters.groupDateLabel(groupDate),
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF475569),
+                              Expanded(
+                                child: Text(
+                                  IdFormatters.groupDateLabel(groupDate),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                    color: PastelColors.muted,
+                                  ),
                                 ),
                               ),
+                              const SizedBox(width: 8),
                               Text(
                                 IdFormatters.rupiah(dayNet, showSign: true),
                                 style: TextStyle(
                                   fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w800,
                                   color: dayNet >= 0
-                                      ? const Color(0xFF16A34A)
-                                      : const Color(0xFFDC2626),
+                                      ? PastelColors.income
+                                      : PastelColors.expense,
                                 ),
                               ),
                             ],
@@ -586,9 +635,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         Container(
                           decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                            color: PastelColors.cardBg,
+                            borderRadius: BorderRadius.circular(22),
+                            border: Border.all(color: PastelColors.cardBorder),
                           ),
                           child: Column(
                             children: [
@@ -606,7 +655,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   const Divider(
                                     height: 1,
                                     indent: 66,
-                                    color: Color(0xFFF1F5F9),
+                                    color: Color(0xFFF6EFE6),
                                   ),
                               ],
                             ],
@@ -627,23 +676,27 @@ class _HomeScreenState extends State<HomeScreen> {
 class _HeroMiniStat extends StatelessWidget {
   const _HeroMiniStat({
     required this.icon,
+    required this.badgeBg,
     required this.iconColor,
     required this.label,
     required this.value,
+    required this.valueColor,
   });
 
   final IconData icon;
+  final Color badgeBg;
   final Color iconColor;
   final String label;
   final String value;
+  final Color valueColor;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(14),
+        color: Colors.white.withValues(alpha: 0.78),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         children: [
@@ -651,8 +704,8 @@ class _HeroMiniStat extends StatelessWidget {
             width: 28,
             height: 28,
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(8),
+              color: badgeBg,
+              borderRadius: BorderRadius.circular(9),
             ),
             child: Icon(icon, size: 16, color: iconColor),
           ),
@@ -665,17 +718,18 @@ class _HeroMiniStat extends StatelessWidget {
                   label,
                   style: const TextStyle(
                     fontSize: 11,
-                    color: Color(0xFFCCFBF1),
+                    color: PastelColors.muted,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 Text(
                   value,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: valueColor,
                   ),
                 ),
               ],
@@ -690,6 +744,7 @@ class _HeroMiniStat extends StatelessWidget {
 class _QuickSummaryCard extends StatelessWidget {
   const _QuickSummaryCard({
     required this.icon,
+    required this.bgColor,
     required this.color,
     required this.label,
     required this.value,
@@ -697,6 +752,7 @@ class _QuickSummaryCard extends StatelessWidget {
   });
 
   final IconData icon;
+  final Color bgColor;
   final Color color;
   final String label;
   final String value;
@@ -706,25 +762,33 @@ class _QuickSummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(20),
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
+          color: bgColor.withValues(alpha: 0.65),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: bgColor),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, size: 18, color: color),
-            const SizedBox(height: 6),
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.85),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, size: 17, color: color),
+            ),
+            const SizedBox(height: 8),
             Text(
               label,
               style: const TextStyle(
                 fontSize: 11,
-                color: Color(0xFF64748B),
-                fontWeight: FontWeight.w600,
+                color: PastelColors.muted,
+                fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 2),
@@ -734,8 +798,8 @@ class _QuickSummaryCard extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontSize: 13.5,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF0F172A),
+                fontWeight: FontWeight.w900,
+                color: PastelColors.ink,
               ),
             ),
           ],
@@ -759,23 +823,27 @@ class _FilterChipPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      onTap: onTap,
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
       borderRadius: BorderRadius.circular(99),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFF0F172A) : Colors.white,
+          color: selected ? PastelColors.ink : PastelColors.cardBg,
           borderRadius: BorderRadius.circular(99),
           border: Border.all(
-            color: selected ? const Color(0xFF0F172A) : const Color(0xFFE2E8F0),
+            color: selected ? PastelColors.ink : PastelColors.cardBorder,
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
             fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            color: selected ? Colors.white : const Color(0xFF475569),
+            fontWeight: FontWeight.w700,
+            color: selected ? Colors.white : PastelColors.muted,
           ),
         ),
       ),
@@ -804,19 +872,19 @@ class _TransactionRow extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(22),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(
           children: [
             Container(
-              width: 42,
-              height: 42,
+              width: 44,
+              height: 44,
               decoration: BoxDecoration(
                 color: cat.color.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(15),
               ),
-              child: Icon(cat.icon, color: cat.color, size: 20),
+              child: Icon(cat.icon, color: cat.color, size: 21),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -831,9 +899,9 @@ class _TransactionRow extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w800,
                             fontSize: 14.5,
-                            color: Color(0xFF0F172A),
+                            color: PastelColors.ink,
                           ),
                         ),
                       ),
@@ -841,8 +909,8 @@ class _TransactionRow extends StatelessWidget {
                         const SizedBox(width: 6),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 1.5,
+                            horizontal: 7,
+                            vertical: 2,
                           ),
                           decoration: BoxDecoration(
                             color: roleColor.withValues(alpha: 0.12),
@@ -868,7 +936,7 @@ class _TransactionRow extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 12.5,
-                        color: Color(0xFF64748B),
+                        color: PastelColors.muted,
                       ),
                     ),
                   ],
@@ -884,16 +952,14 @@ class _TransactionRow extends StatelessWidget {
               style: TextStyle(
                 fontWeight: FontWeight.w800,
                 fontSize: 14,
-                color: isIncome
-                    ? const Color(0xFF16A34A)
-                    : const Color(0xFFDC2626),
+                color: isIncome ? PastelColors.income : PastelColors.expense,
               ),
             ),
             IconButton(
               icon: const Icon(
                 Icons.delete_outline_rounded,
                 size: 18,
-                color: Color(0xFF94A3B8),
+                color: Color(0xFFB5A79D),
               ),
               onPressed: onDelete,
               tooltip: 'Hapus',

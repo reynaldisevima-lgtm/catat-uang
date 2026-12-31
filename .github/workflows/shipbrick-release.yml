@@ -29,13 +29,13 @@ on:
           - sideload_unsigned
           - testflight_or_appstore
       version_name:
-        description: "Release version name (contoh: 1.0.0)"
+        description: "Release version name (contoh: 1.1.0)"
         required: false
-        default: "1.0.0"
+        default: "1.1.0"
       build_number:
-        description: "Build number (contoh: 2)"
+        description: "Build number (contoh: 3)"
         required: false
-        default: "2"
+        default: "3"
       ios_target:
         description: "Target Fastlane iOS (khusus testflight_or_appstore)"
         required: false
@@ -47,7 +47,7 @@ on:
           - app_store_review
 
 env:
-  APP_VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.0' }}
+  APP_VERSION_NAME: ${{ github.event.inputs.version_name || '1.1.0' }}
   APP_BUILD_NUMBER: ${{ github.event.inputs.build_number || github.run_number }}
   IOS_DISTRIBUTION_TARGET: ${{ github.event.inputs.ios_target || 'testflight_internal' }}
 

@@ -144,12 +144,17 @@ Total Bayar    24.000
 
   group('CatatUangApp widget', () {
     testWidgets('renders 4 tabs, Baca Nota sheet, and Family Book sheet', (tester) async {
+      tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.reset);
+
       final store = FinanceStore();
       await store.load();
       await store.loadSampleData();
 
       await tester.pumpWidget(CatatUangApp(store: store));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
 
       // Beranda with Baca Nota & Family Book pill
       expect(find.text('CatatUang'), findsOneWidget);
@@ -157,35 +162,43 @@ Total Bayar    24.000
 
       // Open Baca Nota sheet & test sample receipt parsing
       await tester.tap(find.text('Baca Nota'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
       expect(find.text('Baca Nota Otomatis'), findsOneWidget);
       await tester.tap(find.text('Coba Struk Contoh'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
       expect(find.text('Rp 48.000'), findsOneWidget);
       Navigator.of(tester.element(find.text('Baca Nota Otomatis'))).pop();
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
 
       // Open Family Book sheet
       await tester.tap(find.byTooltip('Buku Keluarga Suami–Istri'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
       expect(find.text('Buku Keuangan Suami–Istri'), findsOneWidget);
       expect(find.text('Masuk dengan Google'), findsOneWidget);
       Navigator.of(tester.element(find.text('Buku Keuangan Suami–Istri'))).pop();
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
 
       // Statistik
       await tester.tap(find.text('Statistik'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
       expect(find.text('Statistik & Grafik'), findsOneWidget);
 
       // Hutang
       await tester.tap(find.text('Hutang'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
       expect(find.text('Hutang & Piutang'), findsOneWidget);
 
       // Tabungan
       await tester.tap(find.text('Tabungan').last);
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
       expect(find.text('Tabungan & Target'), findsOneWidget);
     });
   });

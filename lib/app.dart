@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'screens/debts_screen.dart';
@@ -5,6 +6,8 @@ import 'screens/home_screen.dart';
 import 'screens/savings_screen.dart';
 import 'screens/stats_screen.dart';
 import 'state/finance_store.dart';
+import 'theme/pastel_theme.dart';
+import 'widgets/animated_icons.dart';
 import 'widgets/debt_sheets.dart';
 import 'widgets/savings_sheets.dart';
 import 'widgets/transaction_sheet.dart';
@@ -48,28 +51,27 @@ class _CatatUangAppState extends State<CatatUangApp> {
     final baseTheme = ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF0F766E),
+        seedColor: PastelColors.mintPrimary,
         brightness: Brightness.light,
-        surface: Colors.white,
+        surface: PastelColors.cardBg,
       ),
-      scaffoldBackgroundColor: const Color(0xFFF5F7FA),
+      scaffoldBackgroundColor: PastelColors.creamBg,
       appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFFF5F7FA),
-        foregroundColor: Color(0xFF0F172A),
+        backgroundColor: PastelColors.creamBg,
+        foregroundColor: PastelColors.ink,
         elevation: 0,
         centerTitle: false,
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: Colors.white,
-        indicatorColor: const Color(0xFF0F766E).withValues(alpha: 0.14),
+        backgroundColor: PastelColors.cardBg,
+        indicatorColor: PastelColors.mintSoft,
+        surfaceTintColor: Colors.transparent,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
             fontSize: 11.5,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected
-                ? const Color(0xFF0F766E)
-                : const Color(0xFF64748B),
+            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+            color: selected ? PastelColors.mintDeep : PastelColors.muted,
           );
         }),
       ),
@@ -96,7 +98,14 @@ class _MainShell extends StatefulWidget {
 class _MainShellState extends State<_MainShell> {
   int _tabIndex = 0;
 
+  void _selectTab(int idx) {
+    if (_tabIndex == idx) return;
+    HapticFeedback.selectionClick();
+    setState(() => _tabIndex = idx);
+  }
+
   void _onFabPressed() {
+    HapticFeedback.lightImpact();
     switch (_tabIndex) {
       case 2:
         showDebtFormSheet(context, store: widget.store);
@@ -115,6 +124,17 @@ class _MainShellState extends State<_MainShell> {
         return 'Target';
       default:
         return 'Catat';
+    }
+  }
+
+  Color _fabColor() {
+    switch (_tabIndex) {
+      case 2:
+        return const Color(0xFF8B5CF6);
+      case 3:
+        return PastelColors.savings;
+      default:
+        return PastelColors.mintDeep;
     }
   }
 
@@ -137,7 +157,7 @@ class _MainShellState extends State<_MainShell> {
           children: [
             HomeScreen(
               store: widget.store,
-              onJumpToTab: (idx) => setState(() => _tabIndex = idx),
+              onJumpToTab: _selectTab,
             ),
             StatsScreen(store: widget.store),
             DebtsScreen(store: widget.store),
@@ -149,15 +169,15 @@ class _MainShellState extends State<_MainShell> {
           onPressed: _onFabPressed,
           elevation: 0,
           highlightElevation: 0,
-          backgroundColor: const Color(0xFF0F766E),
+          backgroundColor: _fabColor(),
           foregroundColor: Colors.white,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(20),
           ),
           icon: const Icon(Icons.add_rounded),
           label: Text(
             _fabLabel(),
-            style: const TextStyle(fontWeight: FontWeight.w700),
+            style: const TextStyle(fontWeight: FontWeight.w800),
           ),
         );
 
@@ -169,69 +189,73 @@ class _MainShellState extends State<_MainShell> {
                 children: [
                   NavigationRail(
                     selectedIndex: _tabIndex,
-                    onDestinationSelected: (idx) =>
-                        setState(() => _tabIndex = idx),
+                    onDestinationSelected: _selectTab,
                     labelType: NavigationRailLabelType.all,
-                    backgroundColor: Colors.white,
-                    indicatorColor:
-                        const Color(0xFF0F766E).withValues(alpha: 0.14),
-                    leading: Padding(
-                      padding: const EdgeInsets.only(top: 12, bottom: 16),
-                      child: Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF0F766E),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: const Center(
-                          child: Text(
-                            'Rp',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 16,
-                            ),
-                          ),
-                        ),
-                      ),
+                    backgroundColor: PastelColors.cardBg,
+                    indicatorColor: PastelColors.mintSoft,
+                    leading: const Padding(
+                      padding: EdgeInsets.only(top: 12, bottom: 16),
+                      child: AnimatedPastelMascot(size: 46),
                     ),
-                    destinations: const [
+                    destinations: [
                       NavigationRailDestination(
-                        icon: Icon(Icons.account_balance_wallet_outlined),
-                        selectedIcon: Icon(
-                          Icons.account_balance_wallet_rounded,
-                          color: Color(0xFF0F766E),
+                        icon: BouncyNavIcon(
+                          icon: Icons.account_balance_wallet_outlined,
+                          selected: false,
+                          activeColor: PastelColors.mintDeep,
                         ),
-                        label: Text('Beranda'),
+                        selectedIcon: const BouncyNavIcon(
+                          icon: Icons.account_balance_wallet_rounded,
+                          selected: true,
+                          activeColor: PastelColors.mintDeep,
+                        ),
+                        label: const Text('Beranda'),
                       ),
                       NavigationRailDestination(
-                        icon: Icon(Icons.pie_chart_outline_rounded),
-                        selectedIcon: Icon(
-                          Icons.pie_chart_rounded,
-                          color: Color(0xFF0F766E),
+                        icon: BouncyNavIcon(
+                          icon: Icons.pie_chart_outline_rounded,
+                          selected: false,
+                          activeColor: Color(0xFFDB2777),
                         ),
-                        label: Text('Statistik'),
+                        selectedIcon: const BouncyNavIcon(
+                          icon: Icons.pie_chart_rounded,
+                          selected: true,
+                          activeColor: Color(0xFFDB2777),
+                        ),
+                        label: const Text('Statistik'),
                       ),
                       NavigationRailDestination(
-                        icon: Icon(Icons.handshake_outlined),
-                        selectedIcon: Icon(
-                          Icons.handshake_rounded,
-                          color: Color(0xFF0F766E),
+                        icon: BouncyNavIcon(
+                          icon: Icons.handshake_outlined,
+                          selected: false,
+                          activeColor: Color(0xFF7C3AED),
                         ),
-                        label: Text('Hutang'),
+                        selectedIcon: const BouncyNavIcon(
+                          icon: Icons.handshake_rounded,
+                          selected: true,
+                          activeColor: Color(0xFF7C3AED),
+                        ),
+                        label: const Text('Hutang'),
                       ),
                       NavigationRailDestination(
-                        icon: Icon(Icons.savings_outlined),
-                        selectedIcon: Icon(
-                          Icons.savings_rounded,
-                          color: Color(0xFF0F766E),
+                        icon: BouncyNavIcon(
+                          icon: Icons.savings_outlined,
+                          selected: false,
+                          activeColor: PastelColors.savings,
                         ),
-                        label: Text('Tabungan'),
+                        selectedIcon: const BouncyNavIcon(
+                          icon: Icons.savings_rounded,
+                          selected: true,
+                          activeColor: PastelColors.savings,
+                        ),
+                        label: const Text('Tabungan'),
                       ),
                     ],
                   ),
-                  const VerticalDivider(width: 1, color: Color(0xFFE2E8F0)),
+                  const VerticalDivider(
+                    width: 1,
+                    color: PastelColors.cardBorder,
+                  ),
                   Expanded(
                     child: Center(
                       child: ConstrainedBox(
@@ -249,43 +273,70 @@ class _MainShellState extends State<_MainShell> {
         return Scaffold(
           body: pages,
           floatingActionButton: fab,
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: _tabIndex,
-            onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
-            destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.account_balance_wallet_outlined),
-                selectedIcon: Icon(
-                  Icons.account_balance_wallet_rounded,
-                  color: Color(0xFF0F766E),
-                ),
-                label: 'Beranda',
+          bottomNavigationBar: Container(
+            decoration: const BoxDecoration(
+              border: Border(
+                top: BorderSide(color: PastelColors.cardBorder, width: 1),
               ),
-              NavigationDestination(
-                icon: Icon(Icons.pie_chart_outline_rounded),
-                selectedIcon: Icon(
-                  Icons.pie_chart_rounded,
-                  color: Color(0xFF0F766E),
+            ),
+            child: NavigationBar(
+              selectedIndex: _tabIndex,
+              onDestinationSelected: _selectTab,
+              destinations: const [
+                NavigationDestination(
+                  icon: BouncyNavIcon(
+                    icon: Icons.account_balance_wallet_outlined,
+                    selected: false,
+                    activeColor: PastelColors.mintDeep,
+                  ),
+                  selectedIcon: BouncyNavIcon(
+                    icon: Icons.account_balance_wallet_rounded,
+                    selected: true,
+                    activeColor: PastelColors.mintDeep,
+                  ),
+                  label: 'Beranda',
                 ),
-                label: 'Statistik',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.handshake_outlined),
-                selectedIcon: Icon(
-                  Icons.handshake_rounded,
-                  color: Color(0xFF0F766E),
+                NavigationDestination(
+                  icon: BouncyNavIcon(
+                    icon: Icons.pie_chart_outline_rounded,
+                    selected: false,
+                    activeColor: Color(0xFFDB2777),
+                  ),
+                  selectedIcon: BouncyNavIcon(
+                    icon: Icons.pie_chart_rounded,
+                    selected: true,
+                    activeColor: Color(0xFFDB2777),
+                  ),
+                  label: 'Statistik',
                 ),
-                label: 'Hutang',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.savings_outlined),
-                selectedIcon: Icon(
-                  Icons.savings_rounded,
-                  color: Color(0xFF0F766E),
+                NavigationDestination(
+                  icon: BouncyNavIcon(
+                    icon: Icons.handshake_outlined,
+                    selected: false,
+                    activeColor: Color(0xFF7C3AED),
+                  ),
+                  selectedIcon: BouncyNavIcon(
+                    icon: Icons.handshake_rounded,
+                    selected: true,
+                    activeColor: Color(0xFF7C3AED),
+                  ),
+                  label: 'Hutang',
                 ),
-                label: 'Tabungan',
-              ),
-            ],
+                NavigationDestination(
+                  icon: BouncyNavIcon(
+                    icon: Icons.savings_outlined,
+                    selected: false,
+                    activeColor: PastelColors.savings,
+                  ),
+                  selectedIcon: BouncyNavIcon(
+                    icon: Icons.savings_rounded,
+                    selected: true,
+                    activeColor: PastelColors.savings,
+                  ),
+                  label: 'Tabungan',
+                ),
+              ],
+            ),
           ),
         );
       },
