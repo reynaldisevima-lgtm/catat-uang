@@ -46,6 +46,9 @@ on:
           - testflight_external
           - app_store_review
 
+permissions:
+  contents: write
+
 env:
   APP_VERSION_NAME: ${{ github.event.inputs.version_name || '1.1.0' }}
   APP_BUILD_NUMBER: ${{ github.event.inputs.build_number || github.run_number }}
@@ -214,3 +217,41 @@ jobs:
         run: |
           rm -f /tmp/dist_cert.p12
           security delete-keychain shipbrick.keychain || true
+
+  publish_github_release:
+    name: Publish Direct Download Release (APK & IPA)
+    needs: [build_android_apk, build_ios_sideload_unsigned]
+    if: always() && (needs.build_android_apk.result == 'success' || needs.build_ios_sideload_unsigned.result == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download built artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+
+      - name: Prepare stable direct-download filenames
+        run: |
+          mkdir -p release-files
+          if ls release-artifacts/CatatUang-Android-APK/*.apk >/dev/null 2>&1; then
+            cp release-artifacts/CatatUang-Android-APK/*.apk release-files/
+            cp release-artifacts/CatatUang-Android-APK/*.apk release-files/CatatUang-Android-Latest.apk
+          fi
+          if ls release-artifacts/CatatUang-iOS-Sideload-IPA/*.ipa >/dev/null 2>&1; then
+            cp release-artifacts/CatatUang-iOS-Sideload-IPA/*.ipa release-files/
+            cp release-artifacts/CatatUang-iOS-Sideload-IPA/*.ipa release-files/CatatUang-iOS-Sideload-Latest.ipa
+          fi
+          ls -lh release-files/
+
+      - name: Publish to GitHub Release (latest)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="latest"
+          TITLE="CatatUang v${APP_VERSION_NAME}+${APP_BUILD_NUMBER} (Direct Download APK & IPA)"
+          NOTES="Rilis otomatis SHIPBRICK (v${APP_VERSION_NAME}+${APP_BUILD_NUMBER}) — Catat Uang dengan logo kustom baru. Langsung klik file .apk (Android) atau .ipa (iOS Sideload) di bawah tanpa perlu ekstrak ZIP."
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-files/* --clobber --repo "${{ github.repository }}"
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" --repo "${{ github.repository }}"
+          else
+            gh release create "$TAG" release-files/* --title "$TITLE" --notes "$NOTES" --latest --repo "${{ github.repository }}"
+          fi
