@@ -247,8 +247,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="latest"
-          TITLE="CatatUang v${APP_VERSION_NAME}+${APP_BUILD_NUMBER} (Direct Download APK & IPA)"
-          NOTES="Rilis otomatis SHIPBRICK (v${APP_VERSION_NAME}+${APP_BUILD_NUMBER}) — Catat Uang dengan logo kustom baru. Langsung klik file .apk (Android) atau .ipa (iOS Sideload) di bawah tanpa perlu ekstrak ZIP."
+          TITLE="CatatUang v${APP_VERSION_NAME}+${APP_BUILD_NUMBER} — Playful Pastel & Animated Icons (Direct Download APK & IPA)"
+          NOTES="Rilis otomatis SHIPBRICK (v${APP_VERSION_NAME}+${APP_BUILD_NUMBER}) — Tema Playful Pastel, ikon celengan pastel 3D, dan ikon beranimasi (bouncy tabs, laser scan Baca Nota, maskot interaktif + konfeti, angka saldo count-up, grafik meluncur). Langsung klik file .apk (Android) atau .ipa (iOS Sideload) di bawah tanpa perlu ekstrak ZIP."
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
             gh release upload "$TAG" release-files/* --clobber --repo "${{ github.repository }}"
             gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" --repo "${{ github.repository }}"
