@@ -36,6 +36,44 @@ class DailyCashflowPoint {
   final int expense;
 }
 
+class BudgetStatus {
+  const BudgetStatus({
+    required this.budget,
+    required this.category,
+    required this.spent,
+  });
+
+  final CategoryBudget budget;
+  final CategoryOption category;
+  final int spent;
+
+  int get remaining => budget.monthlyLimit - spent;
+  double get ratio =>
+      budget.monthlyLimit <= 0 ? 0 : spent / budget.monthlyLimit;
+  bool get isOverBudget => spent > budget.monthlyLimit;
+  bool get isWarning => !isOverBudget && ratio >= 0.8;
+}
+
+class RoleSplitSummary {
+  const RoleSplitSummary({
+    required this.role,
+    required this.income,
+    required this.expense,
+    required this.transactionCount,
+    required this.expenseShare,
+    required this.incomeShare,
+  });
+
+  final String role;
+  final int income;
+  final int expense;
+  final int transactionCount;
+  final double expenseShare;
+  final double incomeShare;
+
+  int get net => income - expense;
+}
+
 class FinanceStore extends ChangeNotifier {
   FinanceStore({FirebaseSyncService? syncService})
       : _syncService = syncService ?? FirebaseSyncService();
@@ -47,6 +85,10 @@ class FinanceStore extends ChangeNotifier {
   final List<FinanceTransaction> _transactions = [];
   final List<DebtRecord> _debts = [];
   final List<SavingsGoal> _savingsGoals = [];
+  final List<WalletAccount> _wallets = [];
+  final List<CategoryBudget> _budgets = [];
+  final List<RecurringTemplate> _recurring = [];
+  final List<CustomCategory> _customCategories = [];
 
   CloudUserSession? _cloudUser;
   String _familyRole = FamilyRoles.suami;
@@ -64,6 +106,14 @@ class FinanceStore extends ChangeNotifier {
   List<FinanceTransaction> get transactions => List.unmodifiable(_transactions);
   List<DebtRecord> get debts => List.unmodifiable(_debts);
   List<SavingsGoal> get savingsGoals => List.unmodifiable(_savingsGoals);
+  List<WalletAccount> get wallets => List.unmodifiable(
+        _wallets.isEmpty ? WalletAccount.defaults() : _wallets,
+      );
+  List<CategoryBudget> get budgets => List.unmodifiable(_budgets);
+  List<RecurringTemplate> get recurringTemplates =>
+      List.unmodifiable(_recurring);
+  List<CustomCategory> get customCategories =>
+      List.unmodifiable(_customCategories);
 
   CloudUserSession? get cloudUser => _cloudUser;
   bool get isSignedIn => _cloudUser != null;
@@ -110,7 +160,33 @@ class FinanceStore extends ChangeNotifier {
 
   String get _currentAuthorUid => _cloudUser?.uid ?? '';
   String get _currentAuthorName =>
-      (_cloudUser?.displayName.isNotEmpty == true) ? _cloudUser!.displayName : _familyRole;
+      (_cloudUser?.displayName.isNotEmpty == true)
+          ? _cloudUser!.displayName
+          : _familyRole;
+
+  List<CategoryOption> categoriesForType(TransactionType type) =>
+      FinanceCategories.forType(type, custom: _customCategories);
+
+  CategoryOption categoryById(String id, TransactionType type) =>
+      FinanceCategories.findById(id, type, custom: _customCategories);
+
+  CategoryOption categoryForTransaction(FinanceTransaction tx) =>
+      categoryById(tx.categoryId, tx.type);
+
+  WalletAccount? walletById(String id) {
+    for (final w in wallets) {
+      if (w.id == id) return w;
+    }
+    return null;
+  }
+
+  String walletNameById(String id) {
+    final found = walletById(id);
+    if (found != null) return found.name;
+    return wallets.first.name;
+  }
+
+  String get defaultWalletId => wallets.first.id;
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -118,6 +194,10 @@ class FinanceStore extends ChangeNotifier {
     _transactions.clear();
     _debts.clear();
     _savingsGoals.clear();
+    _wallets.clear();
+    _budgets.clear();
+    _recurring.clear();
+    _customCategories.clear();
 
     if (raw != null && raw.isNotEmpty) {
       try {
@@ -125,6 +205,11 @@ class FinanceStore extends ChangeNotifier {
         final txList = decoded['transactions'] as List<dynamic>? ?? const [];
         final debtList = decoded['debts'] as List<dynamic>? ?? const [];
         final goalList = decoded['savingsGoals'] as List<dynamic>? ?? const [];
+        final walletList = decoded['wallets'] as List<dynamic>? ?? const [];
+        final budgetList = decoded['budgets'] as List<dynamic>? ?? const [];
+        final recList = decoded['recurring'] as List<dynamic>? ?? const [];
+        final catList =
+            decoded['customCategories'] as List<dynamic>? ?? const [];
 
         _transactions.addAll(
           txList
@@ -137,10 +222,34 @@ class FinanceStore extends ChangeNotifier {
         _savingsGoals.addAll(
           goalList.whereType<Map<String, dynamic>>().map(SavingsGoal.fromJson),
         );
+        _wallets.addAll(
+          walletList
+              .whereType<Map<String, dynamic>>()
+              .map(WalletAccount.fromJson),
+        );
+        _budgets.addAll(
+          budgetList
+              .whereType<Map<String, dynamic>>()
+              .map(CategoryBudget.fromJson),
+        );
+        _recurring.addAll(
+          recList
+              .whereType<Map<String, dynamic>>()
+              .map(RecurringTemplate.fromJson),
+        );
+        _customCategories.addAll(
+          catList
+              .whereType<Map<String, dynamic>>()
+              .map(CustomCategory.fromJson),
+        );
         _sortAll();
       } catch (err) {
         debugPrint('CatatUang: gagal memuat data tersimpan: $err');
       }
+    }
+
+    if (_wallets.isEmpty) {
+      _wallets.addAll(WalletAccount.defaults());
     }
 
     final cloudRaw = prefs.getString(_cloudPrefsKey);
@@ -192,10 +301,14 @@ class FinanceStore extends ChangeNotifier {
   Future<void> _persist() async {
     final prefs = await SharedPreferences.getInstance();
     final payload = jsonEncode({
-      'version': 1,
+      'version': 2,
       'transactions': _transactions.map((t) => t.toJson()).toList(),
       'debts': _debts.map((d) => d.toJson()).toList(),
       'savingsGoals': _savingsGoals.map((g) => g.toJson()).toList(),
+      'wallets': _wallets.map((w) => w.toJson()).toList(),
+      'budgets': _budgets.map((b) => b.toJson()).toList(),
+      'recurring': _recurring.map((r) => r.toJson()).toList(),
+      'customCategories': _customCategories.map((c) => c.toJson()).toList(),
     });
     await prefs.setString(_storageKey, payload);
   }
@@ -221,6 +334,7 @@ class FinanceStore extends ChangeNotifier {
       if (a.isReached != b.isReached) return a.isReached ? 1 : -1;
       return b.createdAt.compareTo(a.createdAt);
     });
+    _recurring.sort((a, b) => a.dayOfMonth.compareTo(b.dayOfMonth));
   }
 
   // ---------------------------------------------------------------------------
@@ -307,7 +421,8 @@ class FinanceStore extends ChangeNotifier {
   Future<void> _refreshBooksInternal(CloudUserSession session) async {
     _familyBooks = await _syncService.fetchBooksForUser(session);
     if (_activeBookId != null &&
-        !_familyBooks.any((b) => b.id == _activeBookId && b.isMember(session.uid))) {
+        !_familyBooks
+            .any((b) => b.id == _activeBookId && b.isMember(session.uid))) {
       _activeBookId = null;
     }
   }
@@ -355,40 +470,81 @@ class FinanceStore extends ChangeNotifier {
       );
 
       if (uploadExistingLocalData) {
-        for (final tx in _transactions) {
-          final tagged = tx.copyWith(
-            addedByUid: fresh.uid,
-            addedByName: fresh.displayName,
-            addedByRole: _familyRole,
+        for (final w in _wallets) {
+          await _syncService.upsertWallet(
+            session: fresh,
+            bookId: created.id,
+            wallet: w.copyWith(
+              addedByUid: fresh.uid,
+              addedByName: fresh.displayName,
+              addedByRole: _familyRole,
+            ),
           );
+        }
+        for (final c in _customCategories) {
+          await _syncService.upsertCustomCategory(
+            session: fresh,
+            bookId: created.id,
+            cat: c.copyWith(
+              addedByUid: fresh.uid,
+              addedByName: fresh.displayName,
+              addedByRole: _familyRole,
+            ),
+          );
+        }
+        for (final b in _budgets) {
+          await _syncService.upsertBudget(
+            session: fresh,
+            bookId: created.id,
+            budget: b.copyWith(
+              addedByUid: fresh.uid,
+              addedByName: fresh.displayName,
+              addedByRole: _familyRole,
+            ),
+          );
+        }
+        for (final r in _recurring) {
+          await _syncService.upsertRecurring(
+            session: fresh,
+            bookId: created.id,
+            rec: r.copyWith(
+              addedByUid: fresh.uid,
+              addedByName: fresh.displayName,
+              addedByRole: _familyRole,
+            ),
+          );
+        }
+        for (final tx in _transactions) {
           await _syncService.upsertTransaction(
             session: fresh,
             bookId: created.id,
-            tx: tagged,
+            tx: tx.copyWith(
+              addedByUid: fresh.uid,
+              addedByName: fresh.displayName,
+              addedByRole: _familyRole,
+            ),
           );
         }
         for (final d in _debts) {
-          final tagged = d.copyWith(
-            addedByUid: fresh.uid,
-            addedByName: fresh.displayName,
-            addedByRole: _familyRole,
-          );
           await _syncService.upsertDebt(
             session: fresh,
             bookId: created.id,
-            debt: tagged,
+            debt: d.copyWith(
+              addedByUid: fresh.uid,
+              addedByName: fresh.displayName,
+              addedByRole: _familyRole,
+            ),
           );
         }
         for (final g in _savingsGoals) {
-          final tagged = g.copyWith(
-            addedByUid: fresh.uid,
-            addedByName: fresh.displayName,
-            addedByRole: _familyRole,
-          );
           await _syncService.upsertSavingsGoal(
             session: fresh,
             bookId: created.id,
-            goal: tagged,
+            goal: g.copyWith(
+              addedByUid: fresh.uid,
+              addedByName: fresh.displayName,
+              addedByRole: _familyRole,
+            ),
           );
         }
       }
@@ -527,12 +683,26 @@ class FinanceStore extends ChangeNotifier {
     _savingsGoals
       ..clear()
       ..addAll(snap.savingsGoals);
+    _wallets
+      ..clear()
+      ..addAll(
+          snap.wallets.isNotEmpty ? snap.wallets : WalletAccount.defaults());
+    _budgets
+      ..clear()
+      ..addAll(snap.budgets);
+    _recurring
+      ..clear()
+      ..addAll(snap.recurringTemplates);
+    _customCategories
+      ..clear()
+      ..addAll(snap.customCategories);
     _sortAll();
     _lastSyncedAt = DateTime.now();
     await _persist();
   }
 
-  Future<void> _syncRun(Future<void> Function(CloudUserSession s, String bookId) op) async {
+  Future<void> _syncRun(
+      Future<void> Function(CloudUserSession s, String bookId) op) async {
     if (!isUsingSharedCloudBook) return;
     final bookId = _activeBookId!;
     try {
@@ -547,6 +717,304 @@ class FinanceStore extends ChangeNotifier {
   }
 
   // ---------------------------------------------------------------------------
+  // 1. Wallets (Multi-Dompet) & Transfers CRUD
+  // ---------------------------------------------------------------------------
+
+  Future<WalletAccount> addWallet({
+    required String name,
+    required WalletKind kind,
+    int initialBalance = 0,
+    String colorHex = '#0F9D8A',
+    String? iconId,
+  }) async {
+    final wallet = WalletAccount(
+      id: _nextId('wlt'),
+      name: name.trim(),
+      kind: kind,
+      initialBalance: initialBalance,
+      colorHex: colorHex,
+      iconId: iconId ?? kind.name,
+      createdAt: DateTime.now(),
+      addedByUid: _currentAuthorUid,
+      addedByName: _currentAuthorName,
+      addedByRole: _familyRole,
+    );
+    _wallets.add(wallet);
+    notifyListeners();
+    await _persist();
+    await _syncRun((s, bookId) =>
+        _syncService.upsertWallet(session: s, bookId: bookId, wallet: wallet));
+    return wallet;
+  }
+
+  Future<void> updateWallet(WalletAccount updated) async {
+    final idx = _wallets.indexWhere((w) => w.id == updated.id);
+    if (idx == -1) return;
+    _wallets[idx] = updated;
+    notifyListeners();
+    await _persist();
+    await _syncRun((s, bookId) =>
+        _syncService.upsertWallet(session: s, bookId: bookId, wallet: updated));
+  }
+
+  Future<void> deleteWallet(String id) async {
+    if (_wallets.length <= 1) return;
+    _wallets.removeWhere((w) => w.id == id);
+    notifyListeners();
+    await _persist();
+    await _syncRun((s, bookId) =>
+        _syncService.deleteWallet(session: s, bookId: bookId, walletId: id));
+  }
+
+  int walletBalance(String walletId) {
+    final wallet = walletById(walletId);
+    int bal = wallet?.initialBalance ?? 0;
+    final fallbackId = defaultWalletId;
+    for (final tx in _transactions) {
+      final src = tx.walletId.isEmpty ? fallbackId : tx.walletId;
+      if (tx.type == TransactionType.income) {
+        if (src == walletId) bal += tx.amount;
+      } else if (tx.type == TransactionType.expense) {
+        if (src == walletId) bal -= tx.amount;
+      } else if (tx.type == TransactionType.transfer) {
+        if (src == walletId) bal -= tx.amount;
+        if (tx.toWalletId == walletId) bal += tx.amount;
+      }
+    }
+    return bal;
+  }
+
+  Future<FinanceTransaction?> addTransfer({
+    required String fromWalletId,
+    required String toWalletId,
+    required int amount,
+    required DateTime date,
+    String note = '',
+  }) async {
+    if (amount <= 0 || fromWalletId == toWalletId) return null;
+    final fromName = walletNameById(fromWalletId);
+    final toName = walletNameById(toWalletId);
+    final autoNote = note.trim().isNotEmpty
+        ? '$fromName → $toName (${note.trim()})'
+        : '$fromName → $toName';
+    return addTransaction(
+      type: TransactionType.transfer,
+      amount: amount,
+      categoryId: 'transfer',
+      date: date,
+      note: autoNote,
+      walletId: fromWalletId,
+      toWalletId: toWalletId,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 2. Monthly Category Budgets (Anggaran Bulanan)
+  // ---------------------------------------------------------------------------
+
+  Future<CategoryBudget> setBudget({
+    required String categoryId,
+    required int monthlyLimit,
+  }) async {
+    final existingIdx = _budgets.indexWhere((b) => b.categoryId == categoryId);
+    final CategoryBudget budget;
+    if (existingIdx != -1) {
+      budget = _budgets[existingIdx].copyWith(monthlyLimit: monthlyLimit);
+      _budgets[existingIdx] = budget;
+    } else {
+      budget = CategoryBudget(
+        id: 'bdg_$categoryId',
+        categoryId: categoryId,
+        monthlyLimit: monthlyLimit,
+        createdAt: DateTime.now(),
+        addedByUid: _currentAuthorUid,
+        addedByName: _currentAuthorName,
+        addedByRole: _familyRole,
+      );
+      _budgets.add(budget);
+    }
+    notifyListeners();
+    await _persist();
+    await _syncRun((s, bookId) =>
+        _syncService.upsertBudget(session: s, bookId: bookId, budget: budget));
+    return budget;
+  }
+
+  Future<void> deleteBudget(String id) async {
+    _budgets.removeWhere((b) => b.id == id);
+    notifyListeners();
+    await _persist();
+    await _syncRun((s, bookId) =>
+        _syncService.deleteBudget(session: s, bookId: bookId, budgetId: id));
+  }
+
+  List<BudgetStatus> budgetStatusesForMonth(DateTime monthRef) {
+    final monthExpenses = _transactions.where(
+      (tx) =>
+          tx.type == TransactionType.expense &&
+          IdFormatters.isSameMonth(tx.date, monthRef),
+    );
+    final spentByCat = <String, int>{};
+    for (final tx in monthExpenses) {
+      spentByCat[tx.categoryId] = (spentByCat[tx.categoryId] ?? 0) + tx.amount;
+    }
+    final list = _budgets.map((b) {
+      final cat = categoryById(b.categoryId, TransactionType.expense);
+      return BudgetStatus(
+        budget: b,
+        category: cat,
+        spent: spentByCat[b.categoryId] ?? 0,
+      );
+    }).toList();
+    list.sort((a, b) => b.ratio.compareTo(a.ratio));
+    return list;
+  }
+
+  List<BudgetStatus> alertBudgetsForMonth(DateTime monthRef) =>
+      budgetStatusesForMonth(monthRef)
+          .where((s) => s.isOverBudget || s.isWarning)
+          .toList();
+
+  // ---------------------------------------------------------------------------
+  // 3. Recurring Transactions & Bills (Tagihan & Transaksi Rutin)
+  // ---------------------------------------------------------------------------
+
+  Future<RecurringTemplate> addRecurring({
+    required String title,
+    required TransactionType type,
+    required int amount,
+    required String categoryId,
+    required String walletId,
+    required int dayOfMonth,
+    String note = '',
+  }) async {
+    final rec = RecurringTemplate(
+      id: _nextId('rec'),
+      title: title.trim(),
+      type: type == TransactionType.income
+          ? TransactionType.income
+          : TransactionType.expense,
+      amount: amount,
+      categoryId: categoryId,
+      walletId: walletId.isNotEmpty ? walletId : defaultWalletId,
+      dayOfMonth: dayOfMonth.clamp(1, 31),
+      note: note.trim(),
+      createdAt: DateTime.now(),
+      addedByUid: _currentAuthorUid,
+      addedByName: _currentAuthorName,
+      addedByRole: _familyRole,
+    );
+    _recurring.add(rec);
+    _sortAll();
+    notifyListeners();
+    await _persist();
+    await _syncRun((s, bookId) =>
+        _syncService.upsertRecurring(session: s, bookId: bookId, rec: rec));
+    return rec;
+  }
+
+  Future<void> updateRecurring(RecurringTemplate updated) async {
+    final idx = _recurring.indexWhere((r) => r.id == updated.id);
+    if (idx == -1) return;
+    _recurring[idx] = updated;
+    _sortAll();
+    notifyListeners();
+    await _persist();
+    await _syncRun((s, bookId) =>
+        _syncService.upsertRecurring(session: s, bookId: bookId, rec: updated));
+  }
+
+  Future<void> deleteRecurring(String id) async {
+    _recurring.removeWhere((r) => r.id == id);
+    notifyListeners();
+    await _persist();
+    await _syncRun((s, bookId) =>
+        _syncService.deleteRecurring(session: s, bookId: bookId, recId: id));
+  }
+
+  Future<FinanceTransaction?> payRecurringNow(
+    String recId, {
+    DateTime? date,
+  }) async {
+    final idx = _recurring.indexWhere((r) => r.id == recId);
+    if (idx == -1) return null;
+    final current = _recurring[idx];
+    final payDate = date ?? DateTime.now();
+    final updatedRec = current.copyWith(
+      lastPaidMonth: RecurringTemplate.monthKey(payDate),
+    );
+    _recurring[idx] = updatedRec;
+
+    final tx = await addTransaction(
+      type: current.type,
+      amount: current.amount,
+      categoryId: current.categoryId,
+      date: payDate,
+      note: current.note.isNotEmpty
+          ? '${current.title} (${current.note})'
+          : '${current.title} (Rutin)',
+      walletId: current.walletId,
+    );
+
+    await _persist();
+    await _syncRun((s, bookId) => _syncService.upsertRecurring(
+        session: s, bookId: bookId, rec: updatedRec));
+    return tx;
+  }
+
+  List<RecurringTemplate> unpaidRecurringForMonth(DateTime ref) =>
+      _recurring.where((r) => !r.isPaidForMonth(ref)).toList();
+
+  // ---------------------------------------------------------------------------
+  // 5. Custom Categories (Kategori Kustom)
+  // ---------------------------------------------------------------------------
+
+  Future<CustomCategory> addCustomCategory({
+    required String label,
+    required TransactionType type,
+    required String iconId,
+    required String colorHex,
+  }) async {
+    final cat = CustomCategory(
+      id: _nextId('cat'),
+      label: label.trim(),
+      type: type == TransactionType.income
+          ? TransactionType.income
+          : TransactionType.expense,
+      iconId: iconId,
+      colorHex: colorHex,
+      createdAt: DateTime.now(),
+      addedByUid: _currentAuthorUid,
+      addedByName: _currentAuthorName,
+      addedByRole: _familyRole,
+    );
+    _customCategories.add(cat);
+    notifyListeners();
+    await _persist();
+    await _syncRun((s, bookId) => _syncService.upsertCustomCategory(
+        session: s, bookId: bookId, cat: cat));
+    return cat;
+  }
+
+  Future<void> updateCustomCategory(CustomCategory updated) async {
+    final idx = _customCategories.indexWhere((c) => c.id == updated.id);
+    if (idx == -1) return;
+    _customCategories[idx] = updated;
+    notifyListeners();
+    await _persist();
+    await _syncRun((s, bookId) => _syncService.upsertCustomCategory(
+        session: s, bookId: bookId, cat: updated));
+  }
+
+  Future<void> deleteCustomCategory(String id) async {
+    _customCategories.removeWhere((c) => c.id == id);
+    notifyListeners();
+    await _persist();
+    await _syncRun((s, bookId) => _syncService.deleteCustomCategory(
+        session: s, bookId: bookId, catId: id));
+  }
+
+  // ---------------------------------------------------------------------------
   // Transactions CRUD
   // ---------------------------------------------------------------------------
 
@@ -557,16 +1025,22 @@ class FinanceStore extends ChangeNotifier {
     required DateTime date,
     String note = '',
     String merchant = '',
+    String? walletId,
+    String toWalletId = '',
   }) async {
     final now = DateTime.now();
     final tx = FinanceTransaction(
       id: _nextId('tx'),
       type: type,
       amount: amount,
-      categoryId: categoryId,
+      categoryId:
+          type == TransactionType.transfer ? 'transfer' : categoryId,
       date: date,
       note: note.trim(),
       merchant: merchant.trim(),
+      walletId:
+          (walletId != null && walletId.isNotEmpty) ? walletId : defaultWalletId,
+      toWalletId: type == TransactionType.transfer ? toWalletId : '',
       addedByUid: _currentAuthorUid,
       addedByName: _currentAuthorName,
       addedByRole: _familyRole,
@@ -686,6 +1160,7 @@ class FinanceStore extends ChangeNotifier {
         note: note.trim().isNotEmpty
             ? '$defaultNote (${note.trim()})'
             : defaultNote,
+        walletId: defaultWalletId,
         addedByUid: _currentAuthorUid,
         addedByName: _currentAuthorName,
         addedByRole: _familyRole,
@@ -825,6 +1300,7 @@ class FinanceStore extends ChangeNotifier {
         categoryId: isDeposit ? 'tabungan_keluar' : 'tarik_tabungan',
         date: entryDate,
         note: note.trim().isNotEmpty ? '$baseNote (${note.trim()})' : baseNote,
+        walletId: defaultWalletId,
         addedByUid: _currentAuthorUid,
         addedByName: _currentAuthorName,
         addedByRole: _familyRole,
@@ -861,13 +1337,18 @@ class FinanceStore extends ChangeNotifier {
   }
 
   // ---------------------------------------------------------------------------
-  // Summaries & Analytics
+  // Summaries, Search & Analytics (incl. Suami–Istri Split)
   // ---------------------------------------------------------------------------
 
   int get totalBalance {
-    int balance = 0;
+    int balance = wallets.fold(0, (sum, w) => sum + w.initialBalance);
     for (final tx in _transactions) {
-      balance += tx.type == TransactionType.income ? tx.amount : -tx.amount;
+      if (tx.type == TransactionType.income) {
+        balance += tx.amount;
+      } else if (tx.type == TransactionType.expense) {
+        balance -= tx.amount;
+      }
+      // Transfers move funds between wallets and leave total net balance unchanged.
     }
     return balance;
   }
@@ -887,9 +1368,34 @@ class FinanceStore extends ChangeNotifier {
     required PeriodFilter period,
     required DateTime anchorDate,
     TransactionType? typeFilter,
+    String? roleFilter,
+    String? walletIdFilter,
+    String searchQuery = '',
   }) {
+    final q = searchQuery.trim().toLowerCase();
     return _transactions.where((tx) {
       if (typeFilter != null && tx.type != typeFilter) return false;
+      if (roleFilter != null &&
+          roleFilter.isNotEmpty &&
+          tx.addedByRole != roleFilter) {
+        return false;
+      }
+      if (walletIdFilter != null && walletIdFilter.isNotEmpty) {
+        final matchesWallet =
+            tx.walletId == walletIdFilter || tx.toWalletId == walletIdFilter;
+        if (!matchesWallet) return false;
+      }
+      if (q.isNotEmpty) {
+        final catLabel = categoryForTransaction(tx).label.toLowerCase();
+        final walletLabel = walletNameById(tx.walletId).toLowerCase();
+        final hit = tx.note.toLowerCase().contains(q) ||
+            tx.merchant.toLowerCase().contains(q) ||
+            tx.addedByRole.toLowerCase().contains(q) ||
+            tx.addedByName.toLowerCase().contains(q) ||
+            catLabel.contains(q) ||
+            walletLabel.contains(q);
+        if (!hit) return false;
+      }
       switch (period) {
         case PeriodFilter.daily:
           return IdFormatters.isSameDay(tx.date, anchorDate);
@@ -922,7 +1428,7 @@ class FinanceStore extends ChangeNotifier {
     if (grandTotal == 0) return const [];
 
     final result = totals.entries.map((entry) {
-      final cat = FinanceCategories.findById(entry.key, TransactionType.expense);
+      final cat = categoryById(entry.key, TransactionType.expense);
       return CategoryBreakdown(
         category: cat,
         total: entry.value,
@@ -933,6 +1439,53 @@ class FinanceStore extends ChangeNotifier {
 
     result.sort((a, b) => b.total.compareTo(a.total));
     return result;
+  }
+
+  List<RoleSplitSummary> roleSplitSummary(List<FinanceTransaction> list) {
+    final nonTransfer =
+        list.where((tx) => tx.type != TransactionType.transfer).toList();
+    if (nonTransfer.isEmpty) return const [];
+
+    final incByRole = <String, int>{};
+    final expByRole = <String, int>{};
+    final countByRole = <String, int>{};
+    int totalInc = 0;
+    int totalExp = 0;
+
+    for (final tx in nonTransfer) {
+      final r = tx.addedByRole.isNotEmpty ? tx.addedByRole : FamilyRoles.pribadi;
+      countByRole[r] = (countByRole[r] ?? 0) + 1;
+      if (tx.type == TransactionType.income) {
+        incByRole[r] = (incByRole[r] ?? 0) + tx.amount;
+        totalInc += tx.amount;
+      } else {
+        expByRole[r] = (expByRole[r] ?? 0) + tx.amount;
+        totalExp += tx.amount;
+      }
+    }
+
+    final roles = countByRole.keys.toList()
+      ..sort((a, b) {
+        final order = {
+          FamilyRoles.suami: 0,
+          FamilyRoles.istri: 1,
+          FamilyRoles.pribadi: 2,
+        };
+        return (order[a] ?? 9).compareTo(order[b] ?? 9);
+      });
+
+    return roles.map((role) {
+      final inc = incByRole[role] ?? 0;
+      final exp = expByRole[role] ?? 0;
+      return RoleSplitSummary(
+        role: role,
+        income: inc,
+        expense: exp,
+        transactionCount: countByRole[role] ?? 0,
+        expenseShare: totalExp > 0 ? (exp / totalExp) * 100 : 0,
+        incomeShare: totalInc > 0 ? (inc / totalInc) * 100 : 0,
+      );
+    }).toList();
   }
 
   List<DailyCashflowPoint> last7DaysCashflow({DateTime? referenceDate}) {
@@ -948,12 +1501,13 @@ class FinanceStore extends ChangeNotifier {
         if (IdFormatters.isSameDay(tx.date, day)) {
           if (tx.type == TransactionType.income) {
             income += tx.amount;
-          } else {
+          } else if (tx.type == TransactionType.expense) {
             expense += tx.amount;
           }
         }
       }
-      points.add(DailyCashflowPoint(date: day, income: income, expense: expense));
+      points
+          .add(DailyCashflowPoint(date: day, income: income, expense: expense));
     }
     return points;
   }
@@ -964,6 +1518,105 @@ class FinanceStore extends ChangeNotifier {
 
   Future<void> loadSampleData() async {
     final now = DateTime.now();
+    _wallets
+      ..clear()
+      ..addAll([
+        WalletAccount(
+          id: 'wallet_cash',
+          name: 'Tunai',
+          kind: WalletKind.cash,
+          initialBalance: 350000,
+          colorHex: '#0F9D8A',
+          iconId: 'cash',
+          createdAt: now.subtract(const Duration(days: 30)),
+        ),
+        WalletAccount(
+          id: 'wallet_bank',
+          name: 'BCA Keluarga',
+          kind: WalletKind.bank,
+          initialBalance: 1200000,
+          colorHex: '#2563EB',
+          iconId: 'bank',
+          createdAt: now.subtract(const Duration(days: 30)),
+        ),
+        WalletAccount(
+          id: 'wallet_ewallet',
+          name: 'GoPay / QRIS',
+          kind: WalletKind.ewallet,
+          initialBalance: 250000,
+          colorHex: '#7C3AED',
+          iconId: 'ewallet',
+          createdAt: now.subtract(const Duration(days: 30)),
+        ),
+      ]);
+
+    _customCategories
+      ..clear()
+      ..add(
+        CustomCategory(
+          id: 'cat_kopi',
+          label: 'Ngopi & Jajan',
+          type: TransactionType.expense,
+          iconId: 'coffee',
+          colorHex: '#EA580C',
+          createdAt: now.subtract(const Duration(days: 10)),
+          addedByName: 'Istri',
+          addedByRole: FamilyRoles.istri,
+        ),
+      );
+
+    _budgets
+      ..clear()
+      ..addAll([
+        CategoryBudget(
+          id: 'bdg_belanja',
+          categoryId: 'belanja',
+          monthlyLimit: 300000,
+          createdAt: now.subtract(const Duration(days: 15)),
+          addedByName: 'Suami',
+          addedByRole: FamilyRoles.suami,
+        ),
+        CategoryBudget(
+          id: 'bdg_tagihan',
+          categoryId: 'tagihan',
+          monthlyLimit: 500000,
+          createdAt: now.subtract(const Duration(days: 15)),
+          addedByName: 'Suami',
+          addedByRole: FamilyRoles.suami,
+        ),
+      ]);
+
+    _recurring
+      ..clear()
+      ..addAll([
+        RecurringTemplate(
+          id: _nextId('rec'),
+          title: 'Listrik PLN & WiFi Rumah',
+          type: TransactionType.expense,
+          amount: 450000,
+          categoryId: 'tagihan',
+          walletId: 'wallet_bank',
+          dayOfMonth: 5,
+          note: 'Tagihan bulanan rumah',
+          createdAt: now.subtract(const Duration(days: 20)),
+          addedByName: 'Suami',
+          addedByRole: FamilyRoles.suami,
+        ),
+        RecurringTemplate(
+          id: _nextId('rec'),
+          title: 'Uang Belanja Mingguan',
+          type: TransactionType.expense,
+          amount: 500000,
+          categoryId: 'belanja',
+          walletId: 'wallet_ewallet',
+          dayOfMonth: 1,
+          note: 'Kebutuhan dapur',
+          createdAt: now.subtract(const Duration(days: 20)),
+          addedByName: 'Istri',
+          addedByRole: FamilyRoles.istri,
+        ),
+      ]);
+
     _transactions
       ..clear()
       ..addAll([
@@ -974,6 +1627,19 @@ class FinanceStore extends ChangeNotifier {
           categoryId: 'gaji',
           date: now.subtract(const Duration(days: 3)),
           note: 'Gaji bulanan',
+          walletId: 'wallet_bank',
+          addedByName: 'Suami',
+          addedByRole: FamilyRoles.suami,
+        ),
+        FinanceTransaction(
+          id: _nextId('tx'),
+          type: TransactionType.transfer,
+          amount: 500000,
+          categoryId: 'transfer',
+          date: now.subtract(const Duration(days: 2)),
+          note: 'BCA Keluarga → GoPay / QRIS (Top up harian)',
+          walletId: 'wallet_bank',
+          toWalletId: 'wallet_ewallet',
           addedByName: 'Suami',
           addedByRole: FamilyRoles.suami,
         ),
@@ -985,6 +1651,7 @@ class FinanceStore extends ChangeNotifier {
           date: now,
           note: 'INDOMARET SUDIRMAN (Baca Nota)',
           merchant: 'INDOMARET SUDIRMAN',
+          walletId: 'wallet_ewallet',
           addedByName: 'Istri',
           addedByRole: FamilyRoles.istri,
         ),
@@ -995,6 +1662,7 @@ class FinanceStore extends ChangeNotifier {
           categoryId: 'transport',
           date: now,
           note: 'Bensin motor',
+          walletId: 'wallet_cash',
           addedByName: 'Suami',
           addedByRole: FamilyRoles.suami,
         ),
@@ -1005,6 +1673,7 @@ class FinanceStore extends ChangeNotifier {
           categoryId: 'belanja',
           date: now.subtract(const Duration(days: 1)),
           note: 'Belanja dapur & sayur',
+          walletId: 'wallet_cash',
           addedByName: 'Istri',
           addedByRole: FamilyRoles.istri,
         ),
@@ -1015,6 +1684,7 @@ class FinanceStore extends ChangeNotifier {
           categoryId: 'tagihan',
           date: now.subtract(const Duration(days: 2)),
           note: 'Paket data & listrik',
+          walletId: 'wallet_bank',
           addedByName: 'Suami',
           addedByRole: FamilyRoles.suami,
         ),
@@ -1025,6 +1695,7 @@ class FinanceStore extends ChangeNotifier {
           categoryId: 'usaha',
           date: now.subtract(const Duration(days: 1)),
           note: 'Pesanan kue & freelance',
+          walletId: 'wallet_bank',
           addedByName: 'Istri',
           addedByRole: FamilyRoles.istri,
         ),
@@ -1105,6 +1776,12 @@ class FinanceStore extends ChangeNotifier {
     _transactions.clear();
     _debts.clear();
     _savingsGoals.clear();
+    _budgets.clear();
+    _recurring.clear();
+    _customCategories.clear();
+    _wallets
+      ..clear()
+      ..addAll(WalletAccount.defaults());
     notifyListeners();
     await _persist();
   }

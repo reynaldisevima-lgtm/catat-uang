@@ -1,44 +1,50 @@
 rules_version = '2';
 
 // Assumed Data Model:
-// - Collection users/{userId}: uid (string, immutable, == userId), displayName (string 1..80),
-//   familyRole ('Suami' | 'Istri' | 'Pribadi'), activeBookId (string <= 64), updatedAt (timestamp)
-// - Collection books/{bookId}: name (string 1..80), ownerId (string 1..128, immutable),
-//   memberIds (list<string> 1..5, unique, each 1..128), invitedEmails (list<string> 0..5, unique, each 1..254),
-//   createdAt (timestamp, immutable), updatedAt (timestamp)
-// - Subcollection books/{bookId}/transactions/{txId}: type ('expense'|'income'), amount (int 1..1e12),
-//   categoryId (string 1..40), date (timestamp), note (string <= 240), merchant (string <= 100),
-//   addedByUid (string 1..128, immutable), addedByName (string 1..80, immutable),
-//   addedByRole ('Suami'|'Istri'|'Pribadi', immutable), createdAt (timestamp, immutable), updatedAt (timestamp)
-// - Subcollection books/{bookId}/debts/{debtId}: personName (string 1..80), type ('owe'|'owedToMe'),
-//   totalAmount (int 1..1e12), paidAmount (int 0..totalAmount), dueDate (string <= 40),
-//   note (string <= 240), paymentsJson (string <= 10000), addedByUid (string 1..128, immutable),
-//   addedByName (string 1..80, immutable), addedByRole ('Suami'|'Istri'|'Pribadi', immutable),
-//   createdAt (timestamp, immutable), updatedAt (timestamp)
-// - Subcollection books/{bookId}/savings/{goalId}: name (string 1..80), targetAmount (int 1..1e12),
-//   savedAmount (int 0..1e12), iconId (string 1..32), targetDate (string <= 40),
-//   note (string <= 240), entriesJson (string <= 10000), addedByUid (string 1..128, immutable),
-//   addedByName (string 1..80, immutable), addedByRole ('Suami'|'Istri'|'Pribadi', immutable),
-//   createdAt (timestamp, immutable), updatedAt (timestamp)
+// - Collection users/{userId}: uid (string, immutable, == userId), displayName (trimmed string 1..80),
+//   familyRole ('Suami' | 'Istri' | 'Pribadi'), activeBookId (^[A-Za-z0-9_-]{0,64}$), updatedAt (timestamp)
+// - Collection books/{bookId} (docId ^[A-Za-z0-9_-]{1,64}$): name (trimmed string 1..80), ownerId (immutable),
+//   memberIds (list<string> 1..5, unique), invitedEmails (list<lowercase email> 0..5, unique),
+//   memberIds.size() + invitedEmails.size() <= 5, createdAt (immutable), updatedAt (>= createdAt)
+// - Subcollection books/{bookId}/transactions/{txId} (docId ^[A-Za-z0-9_-]{1,64}$):
+//   type ('expense'|'income'|'transfer'), amount (int 1..1e12), categoryId (^[A-Za-z0-9_-]{1,40}$),
+//   date (timestamp), note (<= 240), merchant (<= 100), optional walletId/toWalletId (^[A-Za-z0-9_-]{0,64}$),
+//   non-transfers require absent/empty toWalletId; transfers require distinct non-empty walletId & toWalletId
+// - Subcollection books/{bookId}/debts/{debtId} (docId ^[A-Za-z0-9_-]{1,64}$):
+//   personName (trimmed 1..80), type ('owe'|'owedToMe'), totalAmount (1..1e12), paidAmount (0..totalAmount),
+//   dueDate ('' or strict ISO-8601), note (<= 240), paymentsJson (<= 10000)
+// - Subcollection books/{bookId}/savings/{goalId} (docId ^[A-Za-z0-9_-]{1,64}$):
+//   name (trimmed 1..80), targetAmount (1..1e12), savedAmount (0..1e12), iconId (^[A-Za-z0-9_-]{1,32}$),
+//   targetDate ('' or strict ISO-8601), note (<= 240), entriesJson (<= 10000)
+// - Subcollection books/{bookId}/wallets/{walletId} (docId ^[A-Za-z0-9_-]{1,64}$):
+//   name (trimmed 1..60), kind ('cash'|'bank'|'ewallet'|'credit'), initialBalance (-1e12..1e12),
+//   colorHex (#RGB/#RRGGBB/#AARRGGBB), iconId (^[A-Za-z0-9_-]{1,32}$)
+// - Subcollection books/{bookId}/budgets/{budgetId} (docId ^[A-Za-z0-9_-]{1,64}$):
+//   categoryId (^[A-Za-z0-9_-]{1,40}$), monthlyLimit (1..1e12)
+// - Subcollection books/{bookId}/recurring/{recId} (docId ^[A-Za-z0-9_-]{1,64}$):
+//   title (trimmed 1..80), type ('expense'|'income'), amount (1..1e12), categoryId (^[A-Za-z0-9_-]{1,40}$),
+//   walletId (^[A-Za-z0-9_-]{0,64}$), dayOfMonth (1..31), note (<= 240), lastPaidMonth ('' or YYYY-MM)
+// - Subcollection books/{bookId}/categories/{catId} (docId ^[A-Za-z0-9_-]{1,64}$):
+//   label (trimmed 1..40), type ('expense'|'income'), iconId (^[A-Za-z0-9_-]{1,32}$), colorHex (#RGB/#RRGGBB/#AARRGGBB)
+// - All subcollection docs carry author metadata: addedByUid, addedByName, addedByRole, createdAt (all immutable on update), updatedAt.
 //
 // Access Matrix:
-// - users/{userId}: get/create/update/delete -> owner only (request.auth.uid == userId); list -> denied
-// - books/{bookId}: get/list -> owner, member, or verified invitedEmail;
-//   create -> authenticated (ownerId == uid, memberIds == [uid]);
-//   update -> owner (name, invitedEmails, memberIds keeping owner),
-//             verified invitee joining (atomically +1 own uid to memberIds and -1 own email from invitedEmails),
-//             verified invitee declining (-1 own email from invitedEmails),
-//             or non-owner member leaving (-1 own uid from memberIds);
-//   delete -> owner only
-// - books/{bookId}/{transactions|debts|savings}/{docId}:
-//   get/list/delete -> book member (uid in parent book.memberIds);
-//   create -> book member (addedByUid == uid) + strict validator;
-//   update -> book member + immutable (addedByUid, addedByName, addedByRole, createdAt) + strict validator
+// - users/{userId}: get/create/update/delete -> owner only; list -> denied
+// - books/{bookId}: get (resource != null)/list -> owner, member, or verified lowercase invitedEmail;
+//   create -> non-anonymous authenticated (valid docId, ownerId == uid, memberIds == [uid]);
+//   update -> owner (remove members only, cannot inject UIDs), verified invitee join/decline, or non-owner member leave;
+//   delete -> denied client-side (prevents orphaned-subcollection takeover)
+// - books/{bookId}/{subcollection}/{docId}: get/list/delete -> book member;
+//   create -> book member + valid docId + addedByUid == uid; update -> book member + immutable author metadata
+// - Default deny on all unmatched paths.
 
 service cloud.firestore {
   match /databases/{database}/documents {
     function isAuthenticated() {
-      return request.auth != null;
+      return request.auth != null
+        && (!('firebase' in request.auth.token)
+          || !('sign_in_provider' in request.auth.token.firebase)
+          || request.auth.token.firebase.sign_in_provider != 'anonymous');
     }
 
     function isOwner(userId) {
@@ -49,43 +55,103 @@ service cloud.firestore {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
     }
 
+    function isValidDocId(id) {
+      return id is string && id.matches('^[A-Za-z0-9_-]{1,64}$');
+    }
+
+    function isValidId40(val) {
+      return val is string && val.matches('^[A-Za-z0-9_-]{1,40}$');
+    }
+
+    function isValidId32(val) {
+      return val is string && val.matches('^[A-Za-z0-9_-]{1,32}$');
+    }
+
+    function isValidOptionalId64(val) {
+      return val is string && val.matches('^[A-Za-z0-9_-]{0,64}$');
+    }
+
+    function isNonEmptyTrimmed(val, maxLen) {
+      return val is string
+        && val == val.trim()
+        && val.size() >= 1
+        && val.size() <= maxLen;
+    }
+
+    function isValidHexColor(val) {
+      return val is string && val.matches('^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$');
+    }
+
+    function isValidOptionalIsoDate(val) {
+      return val is string && val.size() <= 40
+        && (val == '' || val.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])(T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,6})?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])?)?$'));
+    }
+
     function isValidRole(role) {
       return role is string && (role == 'Suami' || role == 'Istri' || role == 'Pribadi');
     }
 
-    function isValidStringList5(arr, maxLen) {
+    function hasValidAuthorMeta(data) {
+      return isNonEmptyTrimmed(data.addedByUid, 128)
+        && isNonEmptyTrimmed(data.addedByName, 80)
+        && isValidRole(data.addedByRole)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLowerEmail(val) {
+      return val is string
+        && val.size() >= 5
+        && val.size() <= 254
+        && val == val.lower()
+        && val.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+    }
+
+    function isValidMemberIdList5(arr) {
+      return arr is list
+        && arr.size() >= 1
+        && arr.size() <= 5
+        && (arr.size() < 1 || isNonEmptyTrimmed(arr[0], 128))
+        && (arr.size() < 2 || isNonEmptyTrimmed(arr[1], 128))
+        && (arr.size() < 3 || isNonEmptyTrimmed(arr[2], 128))
+        && (arr.size() < 4 || isNonEmptyTrimmed(arr[3], 128))
+        && (arr.size() < 5 || isNonEmptyTrimmed(arr[4], 128))
+        && arr.toSet().size() == arr.size();
+    }
+
+    function isValidInvitedEmailList5(arr) {
       return arr is list
         && arr.size() <= 5
-        && (arr.size() < 1 || (arr[0] is string && arr[0].size() >= 1 && arr[0].size() <= maxLen))
-        && (arr.size() < 2 || (arr[1] is string && arr[1].size() >= 1 && arr[1].size() <= maxLen))
-        && (arr.size() < 3 || (arr[2] is string && arr[2].size() >= 1 && arr[2].size() <= maxLen))
-        && (arr.size() < 4 || (arr[3] is string && arr[3].size() >= 1 && arr[3].size() <= maxLen))
-        && (arr.size() < 5 || (arr[4] is string && arr[4].size() >= 1 && arr[4].size() <= maxLen));
+        && (arr.size() < 1 || isValidLowerEmail(arr[0]))
+        && (arr.size() < 2 || isValidLowerEmail(arr[1]))
+        && (arr.size() < 3 || isValidLowerEmail(arr[2]))
+        && (arr.size() < 4 || isValidLowerEmail(arr[3]))
+        && (arr.size() < 5 || isValidLowerEmail(arr[4]))
+        && arr.toSet().size() == arr.size();
     }
 
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll(['uid', 'displayName', 'familyRole', 'activeBookId', 'updatedAt'])
         && data.keys().hasOnly(['uid', 'displayName', 'familyRole', 'activeBookId', 'updatedAt'])
-        && data.uid is string && data.uid == userId && data.uid.size() >= 1 && data.uid.size() <= 128
-        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && isNonEmptyTrimmed(data.uid, 128) && data.uid == userId
+        && isNonEmptyTrimmed(data.displayName, 80)
         && isValidRole(data.familyRole)
-        && data.activeBookId is string && data.activeBookId.size() <= 64
+        && isValidOptionalId64(data.activeBookId)
         && data.updatedAt is timestamp;
     }
 
     function isValidBook(data) {
       return data.keys().hasAll(['name', 'ownerId', 'memberIds', 'invitedEmails', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['name', 'ownerId', 'memberIds', 'invitedEmails', 'createdAt', 'updatedAt'])
-        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
-        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
-        && isValidStringList5(data.memberIds, 128)
-        && data.memberIds.size() >= 1
-        && data.memberIds.toSet().size() == data.memberIds.size()
+        && isNonEmptyTrimmed(data.name, 80)
+        && isNonEmptyTrimmed(data.ownerId, 128)
+        && isValidMemberIdList5(data.memberIds)
         && data.ownerId in data.memberIds
-        && isValidStringList5(data.invitedEmails, 254)
-        && data.invitedEmails.toSet().size() == data.invitedEmails.size()
+        && isValidInvitedEmailList5(data.invitedEmails)
+        && (data.memberIds.size() + data.invitedEmails.size()) <= 5
         && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
+        && data.updatedAt is timestamp
+        && data.updatedAt >= data.createdAt;
     }
 
     function isVerifiedInvitee(bookData) {
@@ -94,7 +160,7 @@ service cloud.firestore {
         && request.auth.token.email_verified == true
         && 'email' in request.auth.token
         && request.auth.token.email is string
-        && request.auth.token.email in bookData.invitedEmails;
+        && request.auth.token.email.lower() in bookData.invitedEmails;
     }
 
     function canReadBook(bookData) {
@@ -117,19 +183,25 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'type', 'amount', 'categoryId', 'date', 'note', 'merchant',
+          'walletId', 'toWalletId',
           'addedByUid', 'addedByName', 'addedByRole', 'createdAt', 'updatedAt'
         ])
-        && data.type is string && (data.type == 'expense' || data.type == 'income')
+        && data.type is string && (data.type == 'expense' || data.type == 'income' || data.type == 'transfer')
         && data.amount is int && data.amount >= 1 && data.amount <= 1000000000000
-        && data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 40
+        && isValidId40(data.categoryId)
         && data.date is timestamp
         && data.note is string && data.note.size() <= 240
         && data.merchant is string && data.merchant.size() <= 100
-        && data.addedByUid is string && data.addedByUid.size() >= 1 && data.addedByUid.size() <= 128
-        && data.addedByName is string && data.addedByName.size() >= 1 && data.addedByName.size() <= 80
-        && isValidRole(data.addedByRole)
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
+        && (!('walletId' in data) || isValidOptionalId64(data.walletId))
+        && (!('toWalletId' in data) || isValidOptionalId64(data.toWalletId))
+        && (data.type == 'transfer' || !('toWalletId' in data) || data.toWalletId == '')
+        && (data.type != 'transfer' || (
+          'walletId' in data && 'toWalletId' in data
+          && isValidDocId(data.walletId)
+          && isValidDocId(data.toWalletId)
+          && data.walletId != data.toWalletId
+        ))
+        && hasValidAuthorMeta(data);
     }
 
     function isValidDebt(data) {
@@ -141,18 +213,14 @@ service cloud.firestore {
           'personName', 'type', 'totalAmount', 'paidAmount', 'dueDate', 'note',
           'paymentsJson', 'addedByUid', 'addedByName', 'addedByRole', 'createdAt', 'updatedAt'
         ])
-        && data.personName is string && data.personName.size() >= 1 && data.personName.size() <= 80
+        && isNonEmptyTrimmed(data.personName, 80)
         && data.type is string && (data.type == 'owe' || data.type == 'owedToMe')
         && data.totalAmount is int && data.totalAmount >= 1 && data.totalAmount <= 1000000000000
         && data.paidAmount is int && data.paidAmount >= 0 && data.paidAmount <= data.totalAmount
-        && data.dueDate is string && data.dueDate.size() <= 40
+        && isValidOptionalIsoDate(data.dueDate)
         && data.note is string && data.note.size() <= 240
         && data.paymentsJson is string && data.paymentsJson.size() <= 10000
-        && data.addedByUid is string && data.addedByUid.size() >= 1 && data.addedByUid.size() <= 128
-        && data.addedByName is string && data.addedByName.size() >= 1 && data.addedByName.size() <= 80
-        && isValidRole(data.addedByRole)
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
+        && hasValidAuthorMeta(data);
     }
 
     function isValidSavingsGoal(data) {
@@ -164,18 +232,81 @@ service cloud.firestore {
           'name', 'targetAmount', 'savedAmount', 'iconId', 'targetDate', 'note',
           'entriesJson', 'addedByUid', 'addedByName', 'addedByRole', 'createdAt', 'updatedAt'
         ])
-        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && isNonEmptyTrimmed(data.name, 80)
         && data.targetAmount is int && data.targetAmount >= 1 && data.targetAmount <= 1000000000000
         && data.savedAmount is int && data.savedAmount >= 0 && data.savedAmount <= 1000000000000
-        && data.iconId is string && data.iconId.size() >= 1 && data.iconId.size() <= 32
-        && data.targetDate is string && data.targetDate.size() <= 40
+        && isValidId32(data.iconId)
+        && isValidOptionalIsoDate(data.targetDate)
         && data.note is string && data.note.size() <= 240
         && data.entriesJson is string && data.entriesJson.size() <= 10000
-        && data.addedByUid is string && data.addedByUid.size() >= 1 && data.addedByUid.size() <= 128
-        && data.addedByName is string && data.addedByName.size() >= 1 && data.addedByName.size() <= 80
-        && isValidRole(data.addedByRole)
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
+        && hasValidAuthorMeta(data);
+    }
+
+    function isValidWallet(data) {
+      return data.keys().hasAll([
+          'name', 'kind', 'initialBalance', 'colorHex', 'iconId',
+          'addedByUid', 'addedByName', 'addedByRole', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'kind', 'initialBalance', 'colorHex', 'iconId',
+          'addedByUid', 'addedByName', 'addedByRole', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyTrimmed(data.name, 60)
+        && data.kind is string && (data.kind == 'cash' || data.kind == 'bank' || data.kind == 'ewallet' || data.kind == 'credit')
+        && data.initialBalance is int && data.initialBalance >= -1000000000000 && data.initialBalance <= 1000000000000
+        && isValidHexColor(data.colorHex)
+        && isValidId32(data.iconId)
+        && hasValidAuthorMeta(data);
+    }
+
+    function isValidBudget(data) {
+      return data.keys().hasAll([
+          'categoryId', 'monthlyLimit',
+          'addedByUid', 'addedByName', 'addedByRole', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'categoryId', 'monthlyLimit',
+          'addedByUid', 'addedByName', 'addedByRole', 'createdAt', 'updatedAt'
+        ])
+        && isValidId40(data.categoryId)
+        && data.monthlyLimit is int && data.monthlyLimit >= 1 && data.monthlyLimit <= 1000000000000
+        && hasValidAuthorMeta(data);
+    }
+
+    function isValidRecurring(data) {
+      return data.keys().hasAll([
+          'title', 'type', 'amount', 'categoryId', 'walletId', 'dayOfMonth', 'note', 'lastPaidMonth',
+          'addedByUid', 'addedByName', 'addedByRole', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'type', 'amount', 'categoryId', 'walletId', 'dayOfMonth', 'note', 'lastPaidMonth',
+          'addedByUid', 'addedByName', 'addedByRole', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyTrimmed(data.title, 80)
+        && data.type is string && (data.type == 'expense' || data.type == 'income')
+        && data.amount is int && data.amount >= 1 && data.amount <= 1000000000000
+        && isValidId40(data.categoryId)
+        && isValidOptionalId64(data.walletId)
+        && data.dayOfMonth is int && data.dayOfMonth >= 1 && data.dayOfMonth <= 31
+        && data.note is string && data.note.size() <= 240
+        && data.lastPaidMonth is string && data.lastPaidMonth.matches('^$|^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && hasValidAuthorMeta(data);
+    }
+
+    function isValidCustomCategory(data) {
+      return data.keys().hasAll([
+          'label', 'type', 'iconId', 'colorHex',
+          'addedByUid', 'addedByName', 'addedByRole', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'label', 'type', 'iconId', 'colorHex',
+          'addedByUid', 'addedByName', 'addedByRole', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyTrimmed(data.label, 40)
+        && data.type is string && (data.type == 'expense' || data.type == 'income')
+        && isValidId32(data.iconId)
+        && isValidHexColor(data.colorHex)
+        && hasValidAuthorMeta(data);
     }
 
     match /users/{userId} {
@@ -189,8 +320,10 @@ service cloud.firestore {
     }
 
     match /books/{bookId} {
-      allow get, list: if canReadBook(resource.data);
+      allow get: if resource != null && canReadBook(resource.data);
+      allow list: if canReadBook(resource.data);
       allow create: if isAuthenticated()
+        && isValidDocId(bookId)
         && isValidBook(request.resource.data)
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.memberIds == [request.auth.uid];
@@ -198,7 +331,10 @@ service cloud.firestore {
         && isValidBook(request.resource.data)
         && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
         && (
-          resource.data.ownerId == request.auth.uid
+          (
+            resource.data.ownerId == request.auth.uid
+            && resource.data.memberIds.toSet().hasAll(request.resource.data.memberIds.toSet())
+          )
           || (
             isVerifiedInvitee(resource.data)
             && !(request.auth.uid in resource.data.memberIds)
@@ -207,14 +343,14 @@ service cloud.firestore {
             && request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1
             && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().union([request.auth.uid].toSet())
             && request.resource.data.invitedEmails.size() == resource.data.invitedEmails.size() - 1
-            && request.resource.data.invitedEmails.toSet() == resource.data.invitedEmails.toSet().difference([request.auth.token.email].toSet())
+            && request.resource.data.invitedEmails.toSet() == resource.data.invitedEmails.toSet().difference([request.auth.token.email.lower()].toSet())
           )
           || (
             isVerifiedInvitee(resource.data)
             && areImmutableFieldsUnchanged(['name', 'memberIds'])
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['invitedEmails', 'updatedAt'])
             && request.resource.data.invitedEmails.size() == resource.data.invitedEmails.size() - 1
-            && request.resource.data.invitedEmails.toSet() == resource.data.invitedEmails.toSet().difference([request.auth.token.email].toSet())
+            && request.resource.data.invitedEmails.toSet() == resource.data.invitedEmails.toSet().difference([request.auth.token.email.lower()].toSet())
           )
           || (
             request.auth.uid != resource.data.ownerId
@@ -225,11 +361,12 @@ service cloud.firestore {
             && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().difference([request.auth.uid].toSet())
           )
         );
-      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow delete: if false;
 
       match /transactions/{txId} {
         allow get, list, delete: if isBookMember(bookId);
         allow create: if isBookMember(bookId)
+          && isValidDocId(txId)
           && isValidTransaction(request.resource.data)
           && request.resource.data.addedByUid == request.auth.uid;
         allow update: if isBookMember(bookId)
@@ -240,6 +377,7 @@ service cloud.firestore {
       match /debts/{debtId} {
         allow get, list, delete: if isBookMember(bookId);
         allow create: if isBookMember(bookId)
+          && isValidDocId(debtId)
           && isValidDebt(request.resource.data)
           && request.resource.data.addedByUid == request.auth.uid;
         allow update: if isBookMember(bookId)
@@ -250,12 +388,61 @@ service cloud.firestore {
       match /savings/{goalId} {
         allow get, list, delete: if isBookMember(bookId);
         allow create: if isBookMember(bookId)
+          && isValidDocId(goalId)
           && isValidSavingsGoal(request.resource.data)
           && request.resource.data.addedByUid == request.auth.uid;
         allow update: if isBookMember(bookId)
           && isValidSavingsGoal(request.resource.data)
           && areImmutableFieldsUnchanged(['addedByUid', 'addedByName', 'addedByRole', 'createdAt']);
       }
+
+      match /wallets/{walletId} {
+        allow get, list, delete: if isBookMember(bookId);
+        allow create: if isBookMember(bookId)
+          && isValidDocId(walletId)
+          && isValidWallet(request.resource.data)
+          && request.resource.data.addedByUid == request.auth.uid;
+        allow update: if isBookMember(bookId)
+          && isValidWallet(request.resource.data)
+          && areImmutableFieldsUnchanged(['addedByUid', 'addedByName', 'addedByRole', 'createdAt']);
+      }
+
+      match /budgets/{budgetId} {
+        allow get, list, delete: if isBookMember(bookId);
+        allow create: if isBookMember(bookId)
+          && isValidDocId(budgetId)
+          && isValidBudget(request.resource.data)
+          && request.resource.data.addedByUid == request.auth.uid;
+        allow update: if isBookMember(bookId)
+          && isValidBudget(request.resource.data)
+          && areImmutableFieldsUnchanged(['addedByUid', 'addedByName', 'addedByRole', 'createdAt']);
+      }
+
+      match /recurring/{recId} {
+        allow get, list, delete: if isBookMember(bookId);
+        allow create: if isBookMember(bookId)
+          && isValidDocId(recId)
+          && isValidRecurring(request.resource.data)
+          && request.resource.data.addedByUid == request.auth.uid;
+        allow update: if isBookMember(bookId)
+          && isValidRecurring(request.resource.data)
+          && areImmutableFieldsUnchanged(['addedByUid', 'addedByName', 'addedByRole', 'createdAt']);
+      }
+
+      match /categories/{catId} {
+        allow get, list, delete: if isBookMember(bookId);
+        allow create: if isBookMember(bookId)
+          && isValidDocId(catId)
+          && isValidCustomCategory(request.resource.data)
+          && request.resource.data.addedByUid == request.auth.uid;
+        allow update: if isBookMember(bookId)
+          && isValidCustomCategory(request.resource.data)
+          && areImmutableFieldsUnchanged(['addedByUid', 'addedByName', 'addedByRole', 'createdAt']);
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

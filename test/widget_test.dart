@@ -3,6 +3,7 @@ import 'package:catat_uang/models/finance_models.dart';
 import 'package:catat_uang/state/finance_store.dart';
 import 'package:catat_uang/utils/formatters.dart';
 import 'package:catat_uang/utils/receipt_parser.dart';
+import 'package:catat_uang/utils/report_exporter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -24,7 +25,8 @@ void main() {
   });
 
   group('ReceiptParser', () {
-    test('extracts total, merchant, date, and category from Indomaret receipt', () {
+    test('extracts total, merchant, date, and category from Indomaret receipt',
+        () {
       const sample = '''
 INDOMARET SUDIRMAN
 JL. JEND SUDIRMAN NO 12
@@ -68,8 +70,9 @@ Total Bayar    24.000
     });
   });
 
-  group('FinanceStore', () {
-    test('tracks transactions, debts, savings, family role, and persists across reload', () async {
+  group('FinanceStore core & 6 features', () {
+    test('tracks transactions, debts, savings, family role, and persists',
+        () async {
       final store = FinanceStore();
       await store.load();
       await store.setFamilyRole(FamilyRoles.istri);
@@ -140,10 +143,134 @@ Total Bayar    24.000
       expect(reloaded.totalRemainingOwe, 200000);
       expect(reloaded.totalSavings, 700000);
     });
+
+    test(
+        'supports multi-wallet transfers, budgets, recurring bills, custom categories, search/export, and Suami-Istri split',
+        () async {
+      final store = FinanceStore();
+      await store.load();
+      final now = DateTime(2026, 12, 31);
+
+      // 1. Multi-Dompet + Transfer
+      final bca = await store.addWallet(
+        name: 'BCA Utama',
+        kind: WalletKind.bank,
+        initialBalance: 2000000,
+      );
+      final gopay = await store.addWallet(
+        name: 'GoPay',
+        kind: WalletKind.ewallet,
+        initialBalance: 100000,
+      );
+      expect(store.totalBalance, 2100000);
+
+      await store.addTransfer(
+        fromWalletId: bca.id,
+        toWalletId: gopay.id,
+        amount: 500000,
+        date: now,
+        note: 'Top up',
+      );
+      expect(store.walletBalance(bca.id), 1500000);
+      expect(store.walletBalance(gopay.id), 600000);
+      // Transfer leaves total net balance unchanged
+      expect(store.totalBalance, 2100000);
+
+      // 5. Custom Category
+      final custom = await store.addCustomCategory(
+        label: 'Susu Anak',
+        type: TransactionType.expense,
+        iconId: 'baby',
+        colorHex: '#DB2777',
+      );
+      expect(
+        store.categoriesForType(TransactionType.expense).any((c) => c.id == custom.id),
+        isTrue,
+      );
+
+      // Transactions from Suami & Istri
+      await store.setFamilyRole(FamilyRoles.suami);
+      await store.addTransaction(
+        type: TransactionType.income,
+        amount: 4000000,
+        categoryId: 'gaji',
+        date: now,
+        note: 'Gaji Desember',
+        walletId: bca.id,
+      );
+      await store.setFamilyRole(FamilyRoles.istri);
+      await store.addTransaction(
+        type: TransactionType.expense,
+        amount: 450000,
+        categoryId: custom.id,
+        date: now,
+        note: 'Beli susu formula',
+        walletId: gopay.id,
+      );
+
+      // 2. Budgets
+      await store.setBudget(categoryId: custom.id, monthlyLimit: 500000);
+      final budgetStatuses = store.budgetStatusesForMonth(now);
+      expect(budgetStatuses.length, 1);
+      expect(budgetStatuses.first.spent, 450000);
+      expect(budgetStatuses.first.isWarning, isTrue); // 90% >= 80%
+
+      // 3. Recurring bills
+      final rec = await store.addRecurring(
+        title: 'WiFi Rumah',
+        type: TransactionType.expense,
+        amount: 350000,
+        categoryId: 'tagihan',
+        walletId: bca.id,
+        dayOfMonth: 5,
+      );
+      expect(store.unpaidRecurringForMonth(now).length, 1);
+      await store.payRecurringNow(rec.id, date: now);
+      expect(store.unpaidRecurringForMonth(now), isEmpty);
+
+      // 4. Search, role filter, wallet filter & CSV export
+      final searchHits = store.filteredTransactions(
+        period: PeriodFilter.monthly,
+        anchorDate: now,
+        searchQuery: 'susu',
+      );
+      expect(searchHits.length, 1);
+      expect(searchHits.first.categoryId, custom.id);
+
+      final istriHits = store.filteredTransactions(
+        period: PeriodFilter.monthly,
+        anchorDate: now,
+        roleFilter: FamilyRoles.istri,
+      );
+      expect(istriHits.length, 2); // susu + wifi paid as istri
+
+      final csv = ReportExporter.buildCsv(
+        store: store,
+        transactions: store.transactions,
+        periodLabel: 'Desember 2026',
+      );
+      expect(csv, contains('Susu Anak'));
+      expect(csv, contains('BCA Utama'));
+      expect(csv, contains('Transfer'));
+
+      // 6. Suami-Istri split summary
+      final splits = store.roleSplitSummary(store.transactions);
+      expect(splits.any((s) => s.role == FamilyRoles.suami && s.income == 4000000), isTrue);
+      expect(splits.any((s) => s.role == FamilyRoles.istri && s.expense == 800000), isTrue);
+
+      // Persistence check
+      final reloaded = FinanceStore();
+      await reloaded.load();
+      expect(reloaded.wallets.any((w) => w.name == 'BCA Utama'), isTrue);
+      expect(reloaded.budgets.length, 1);
+      expect(reloaded.recurringTemplates.length, 1);
+      expect(reloaded.customCategories.length, 1);
+    });
   });
 
   group('CatatUangApp widget', () {
-    testWidgets('renders 4 tabs, Baca Nota sheet, and Family Book sheet', (tester) async {
+    testWidgets('renders 4 tabs, new 6 features, Baca Nota, and Family Book',
+        (tester) async {
       tester.view.physicalSize = const Size(390 * 2, 844 * 2);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(tester.view.reset);
@@ -156,8 +283,10 @@ Total Bayar    24.000
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
 
-      // Beranda with Baca Nota & Family Book pill
+      // Beranda with Wallets, Budget alert, Recurring reminder & Baca Nota
       expect(find.text('CatatUang'), findsOneWidget);
+      expect(find.text('Dompet & Rekening'), findsOneWidget);
+      expect(find.text('BCA Keluarga'), findsOneWidget);
       expect(find.text('Baca Nota'), findsOneWidget);
 
       // Open Baca Nota sheet & test sample receipt parsing
@@ -179,15 +308,17 @@ Total Bayar    24.000
       await tester.pump(const Duration(milliseconds: 600));
       expect(find.text('Buku Keuangan Suami–Istri'), findsOneWidget);
       expect(find.text('Masuk dengan Google'), findsOneWidget);
-      Navigator.of(tester.element(find.text('Buku Keuangan Suami–Istri'))).pop();
+      Navigator.of(tester.element(find.text('Buku Keuangan Suami–Istri')))
+          .pop();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
 
-      // Statistik
+      // Statistik (Suami-Istri split & Anggaran Bulanan)
       await tester.tap(find.text('Statistik'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       expect(find.text('Statistik & Grafik'), findsOneWidget);
+      expect(find.text('Ringkasan Suami–Istri'), findsOneWidget);
 
       // Hutang
       await tester.tap(find.text('Hutang'));

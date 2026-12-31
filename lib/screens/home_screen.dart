@@ -7,6 +7,7 @@ import '../theme/pastel_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/animated_icons.dart';
 import '../widgets/family_book_sheet.dart';
+import '../widgets/feature_sheets.dart';
 import '../widgets/receipt_scanner_sheet.dart';
 import '../widgets/transaction_sheet.dart';
 
@@ -28,6 +29,16 @@ class _HomeScreenState extends State<HomeScreen> {
   PeriodFilter _period = PeriodFilter.monthly;
   DateTime _anchorDate = DateTime.now();
   TransactionType? _typeFilter;
+  String? _roleFilter;
+  String? _walletFilter;
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   void _stepDate(int delta) {
     HapticFeedback.selectionClick();
@@ -63,12 +74,13 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _confirmDelete(FinanceTransaction tx) async {
+    final cat = widget.store.categoryForTransaction(tx);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Hapus transaksi?'),
         content: Text(
-          '${tx.category.label} sebesar ${IdFormatters.rupiah(tx.amount)} akan dihapus.',
+          '${cat.label} sebesar ${IdFormatters.rupiah(tx.amount)} akan dihapus.',
         ),
         actions: [
           TextButton(
@@ -96,9 +108,14 @@ class _HomeScreenState extends State<HomeScreen> {
       period: _period,
       anchorDate: _anchorDate,
     );
-    final visibleItems = _typeFilter == null
-        ? periodItems
-        : periodItems.where((t) => t.type == _typeFilter).toList();
+    final visibleItems = widget.store.filteredTransactions(
+      period: _period,
+      anchorDate: _anchorDate,
+      typeFilter: _typeFilter,
+      roleFilter: _roleFilter,
+      walletIdFilter: _walletFilter,
+      searchQuery: _searchQuery,
+    );
 
     final periodIncome =
         widget.store.sumByType(periodItems, TransactionType.income);
@@ -108,6 +125,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final activeBook = widget.store.activeBook;
     final bookTitle = activeBook?.name ?? 'Buku Lokal';
+    final now = DateTime.now();
+    final alertBudgets = widget.store.alertBudgetsForMonth(now);
+    final unpaidRecurring = widget.store.unpaidRecurringForMonth(now);
+    final wallets = widget.store.wallets;
 
     final grouped = <String, List<FinanceTransaction>>{};
     for (final tx in visibleItems) {
@@ -126,19 +147,14 @@ class _HomeScreenState extends State<HomeScreen> {
             pinned: true,
             backgroundColor: PastelColors.creamBg,
             surfaceTintColor: Colors.transparent,
-            title: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'CatatUang',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 22,
-                    color: PastelColors.ink,
-                    letterSpacing: -0.4,
-                  ),
-                ),
-              ],
+            title: const Text(
+              'CatatUang',
+              style: TextStyle(
+                fontWeight: FontWeight.w900,
+                fontSize: 22,
+                color: PastelColors.ink,
+                letterSpacing: -0.4,
+              ),
             ),
             actions: [
               IconButton(
@@ -167,7 +183,29 @@ class _HomeScreenState extends State<HomeScreen> {
                   color: PastelColors.ink,
                 ),
                 onSelected: (val) async {
-                  if (val == 'sample') {
+                  if (val == 'transfer') {
+                    await showTransferSheet(context, store: widget.store);
+                  } else if (val == 'budgets') {
+                    await showBudgetsSheet(
+                      context,
+                      store: widget.store,
+                      monthRef: _anchorDate,
+                    );
+                  } else if (val == 'recurring') {
+                    await showRecurringSheet(context, store: widget.store);
+                  } else if (val == 'categories') {
+                    await showCustomCategoriesSheet(
+                      context,
+                      store: widget.store,
+                    );
+                  } else if (val == 'export') {
+                    await showExportReportSheet(
+                      context,
+                      store: widget.store,
+                      transactions: visibleItems,
+                      periodLabel: _periodLabel(),
+                    );
+                  } else if (val == 'sample') {
                     await widget.store.loadSampleData();
                   } else if (val == 'clear') {
                     final ok = await showDialog<bool>(
@@ -175,7 +213,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       builder: (ctx) => AlertDialog(
                         title: const Text('Reset semua data?'),
                         content: const Text(
-                          'Semua transaksi, hutang, dan tabungan akan dihapus permanen.',
+                          'Semua transaksi, hutang, tabungan, anggaran, dan jadwal rutin akan dihapus permanen.',
                         ),
                         actions: [
                           TextButton(
@@ -196,6 +234,27 @@ class _HomeScreenState extends State<HomeScreen> {
                   }
                 },
                 itemBuilder: (_) => const [
+                  PopupMenuItem(
+                    value: 'transfer',
+                    child: Text('Transfer Antar Dompet'),
+                  ),
+                  PopupMenuItem(
+                    value: 'budgets',
+                    child: Text('Anggaran Bulanan'),
+                  ),
+                  PopupMenuItem(
+                    value: 'recurring',
+                    child: Text('Tagihan & Transaksi Rutin'),
+                  ),
+                  PopupMenuItem(
+                    value: 'categories',
+                    child: Text('Kategori Kustom'),
+                  ),
+                  PopupMenuItem(
+                    value: 'export',
+                    child: Text('Ekspor Laporan (CSV / Ringkasan)'),
+                  ),
+                  PopupMenuDivider(),
                   PopupMenuItem(
                     value: 'sample',
                     child: Text('Isi Data Contoh'),
@@ -312,7 +371,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 12),
 
-                  // Playful Pastel Hero Card with animated mascot & count-up balance
+                  // Playful Pastel Hero Card
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
@@ -331,7 +390,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFFF4A29E).withValues(alpha: 0.18),
+                          color:
+                              const Color(0xFFF4A29E).withValues(alpha: 0.18),
                           blurRadius: 18,
                           offset: const Offset(0, 8),
                         ),
@@ -368,11 +428,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ],
                               ),
                             ),
-                            const SizedBox(width: 8),
-                            const AnimatedPastelMascot(size: 62),
+                            const SizedBox(width: 10),
+                            const AnimatedPastelMascot(size: 58),
                           ],
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 16),
                         Row(
                           children: [
                             Expanded(
@@ -401,9 +461,289 @@ class _HomeScreenState extends State<HomeScreen> {
                       ],
                     ),
                   ),
+                  const SizedBox(height: 14),
+
+                  // 1. Multi-Dompet / Sumber Dana strip
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Dompet & Rekening',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w900,
+                            color: PastelColors.ink,
+                          ),
+                        ),
+                      ),
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          foregroundColor: const Color(0xFF0284C7),
+                        ),
+                        onPressed: () =>
+                            showTransferSheet(context, store: widget.store),
+                        icon: const Icon(Icons.swap_horiz_rounded, size: 16),
+                        label: const Text(
+                          'Transfer',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          foregroundColor: PastelColors.mintDeep,
+                        ),
+                        onPressed: () =>
+                            showWalletFormSheet(context, store: widget.store),
+                        icon: const Icon(Icons.add_rounded, size: 16),
+                        label: const Text(
+                          'Dompet',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    height: 82,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: wallets.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 9),
+                      itemBuilder: (ctx, i) {
+                        final w = wallets[i];
+                        final bal = widget.store.walletBalance(w.id);
+                        final selected = _walletFilter == w.id;
+                        return InkWell(
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            setState(() {
+                              _walletFilter = selected ? null : w.id;
+                            });
+                          },
+                          onLongPress: () => showWalletFormSheet(
+                            context,
+                            store: widget.store,
+                            existing: w,
+                          ),
+                          borderRadius: BorderRadius.circular(18),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            width: 146,
+                            padding: const EdgeInsets.all(11),
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? w.color.withValues(alpha: 0.16)
+                                  : PastelColors.cardBg,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(
+                                color: selected
+                                    ? w.color
+                                    : PastelColors.cardBorder,
+                                width: selected ? 1.6 : 1,
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 24,
+                                      height: 24,
+                                      decoration: BoxDecoration(
+                                        color: w.color.withValues(alpha: 0.15),
+                                        borderRadius: BorderRadius.circular(7),
+                                      ),
+                                      child: Icon(w.icon,
+                                          size: 14, color: w.color),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        w.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w800,
+                                          color: PastelColors.ink,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                Text(
+                                  IdFormatters.rupiah(bal),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w900,
+                                    color: bal < 0
+                                        ? PastelColors.expense
+                                        : PastelColors.ink,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+
+                  // 2. Budget Alert Banner (when >= 80% or over budget)
+                  if (alertBudgets.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    InkWell(
+                      onTap: () => showBudgetsSheet(
+                        context,
+                        store: widget.store,
+                        monthRef: now,
+                      ),
+                      borderRadius: BorderRadius.circular(18),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 13,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: alertBudgets.first.isOverBudget
+                              ? PastelColors.expenseSoft
+                              : PastelColors.butterYellow,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: alertBudgets.first.isOverBudget
+                                ? const Color(0xFFFDA4AF)
+                                : const Color(0xFFFDE68A),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.warning_amber_rounded,
+                              size: 20,
+                              color: alertBudgets.first.isOverBudget
+                                  ? PastelColors.expense
+                                  : PastelColors.savings,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                alertBudgets.first.isOverBudget
+                                    ? 'Anggaran ${alertBudgets.first.category.label} melebihi batas (${(alertBudgets.first.ratio * 100).toStringAsFixed(0)}%)!'
+                                    : 'Anggaran ${alertBudgets.first.category.label} sudah ${(alertBudgets.first.ratio * 100).toStringAsFixed(0)}% dari batas bulan ini.',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: PastelColors.ink,
+                                ),
+                              ),
+                            ),
+                            const Icon(
+                              Icons.chevron_right_rounded,
+                              size: 18,
+                              color: PastelColors.muted,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+
+                  // 3. Unpaid Recurring Bills Banner (1-tap Catat)
+                  if (unpaidRecurring.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 13,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: PastelColors.lavenderSoft,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: const Color(0xFFDDD6FE)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.event_repeat_rounded,
+                            size: 20,
+                            color: Color(0xFF7C3AED),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: InkWell(
+                              onTap: () => showRecurringSheet(
+                                context,
+                                store: widget.store,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${unpaidRecurring.length} Rutin belum dicatat bulan ini',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                      color: PastelColors.ink,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${unpaidRecurring.first.title} · ${IdFormatters.rupiah(unpaidRecurring.first.amount)}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: PastelColors.muted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          FilledButton(
+                            onPressed: () => widget.store
+                                .payRecurringNow(unpaidRecurring.first.id),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFF7C3AED),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 11,
+                                vertical: 6,
+                              ),
+                              minimumSize: Size.zero,
+                            ),
+                            child: const Text(
+                              'Catat',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+
                   const SizedBox(height: 12),
 
-                  // Pastel Quick Summary Cards
+                  // Quick Summary Strip (Tabungan, Hutang, Piutang)
                   Row(
                     children: [
                       Expanded(
@@ -436,7 +776,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: _QuickSummaryCard(
                           icon: Icons.payments_rounded,
                           bgColor: PastelColors.mintSoft,
-                          color: PastelColors.income,
+                          color: PastelColors.mintDeep,
                           label: 'Piutang',
                           value: IdFormatters.compactRupiah(
                             widget.store.totalRemainingOwedToMe,
@@ -446,9 +786,61 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 10),
 
-                  // Period Filter
+                  // Quick Tools Row (Anggaran, Rutin, Kategori, Ekspor)
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        _QuickToolPill(
+                          icon: Icons.pie_chart_rounded,
+                          label: 'Anggaran',
+                          color: PastelColors.savings,
+                          onTap: () => showBudgetsSheet(
+                            context,
+                            store: widget.store,
+                            monthRef: _anchorDate,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _QuickToolPill(
+                          icon: Icons.event_repeat_rounded,
+                          label: 'Rutin',
+                          color: const Color(0xFF7C3AED),
+                          onTap: () => showRecurringSheet(
+                            context,
+                            store: widget.store,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _QuickToolPill(
+                          icon: Icons.category_rounded,
+                          label: 'Kategori',
+                          color: const Color(0xFFDB2777),
+                          onTap: () => showCustomCategoriesSheet(
+                            context,
+                            store: widget.store,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _QuickToolPill(
+                          icon: Icons.download_rounded,
+                          label: 'Ekspor CSV',
+                          color: PastelColors.mintDeep,
+                          onTap: () => showExportReportSheet(
+                            context,
+                            store: widget.store,
+                            transactions: visibleItems,
+                            periodLabel: _periodLabel(),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Period Switcher
                   SegmentedButton<PeriodFilter>(
                     showSelectedIcon: false,
                     segments: const [
@@ -466,10 +858,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ],
                     selected: {_period},
-                    onSelectionChanged: (set) {
+                    onSelectionChanged: (sel) {
                       HapticFeedback.selectionClick();
                       setState(() {
-                        _period = set.first;
+                        _period = sel.first;
                         _anchorDate = DateTime.now();
                       });
                     },
@@ -509,9 +901,54 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
 
-                  // Type Filter chips
+                  // 4. Search Bar
+                  TextField(
+                    controller: _searchCtrl,
+                    onChanged: (v) => setState(() => _searchQuery = v),
+                    decoration: InputDecoration(
+                      hintText: 'Cari catatan, toko, kategori, dompet...',
+                      hintStyle: const TextStyle(
+                        fontSize: 13,
+                        color: PastelColors.muted,
+                      ),
+                      prefixIcon: const Icon(
+                        Icons.search_rounded,
+                        size: 20,
+                        color: PastelColors.muted,
+                      ),
+                      suffixIcon: _searchQuery.isNotEmpty
+                          ? IconButton(
+                              onPressed: () {
+                                _searchCtrl.clear();
+                                setState(() => _searchQuery = '');
+                              },
+                              icon: const Icon(Icons.close_rounded, size: 18),
+                            )
+                          : null,
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 11,
+                      ),
+                      filled: true,
+                      fillColor: PastelColors.cardBg,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide:
+                            const BorderSide(color: PastelColors.cardBorder),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide:
+                            const BorderSide(color: PastelColors.cardBorder),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+
+                  // Type + Role + Active Wallet Filter chips
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -535,6 +972,38 @@ class _HomeScreenState extends State<HomeScreen> {
                           () => _typeFilter = TransactionType.income,
                         ),
                       ),
+                      _FilterChipPill(
+                        label: 'Transfer',
+                        selected: _typeFilter == TransactionType.transfer,
+                        onTap: () => setState(
+                          () => _typeFilter = TransactionType.transfer,
+                        ),
+                      ),
+                      _FilterChipPill(
+                        label: 'Suami',
+                        selected: _roleFilter == FamilyRoles.suami,
+                        onTap: () => setState(() {
+                          _roleFilter = _roleFilter == FamilyRoles.suami
+                              ? null
+                              : FamilyRoles.suami;
+                        }),
+                      ),
+                      _FilterChipPill(
+                        label: 'Istri',
+                        selected: _roleFilter == FamilyRoles.istri,
+                        onTap: () => setState(() {
+                          _roleFilter = _roleFilter == FamilyRoles.istri
+                              ? null
+                              : FamilyRoles.istri;
+                        }),
+                      ),
+                      if (_walletFilter != null)
+                        _FilterChipPill(
+                          label:
+                              'Dompet: ${widget.store.walletNameById(_walletFilter!)} ×',
+                          selected: true,
+                          onTap: () => setState(() => _walletFilter = null),
+                        ),
                     ],
                   ),
                 ],
@@ -593,7 +1062,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         sum +
                         (tx.type == TransactionType.income
                             ? tx.amount
-                            : -tx.amount),
+                            : tx.type == TransactionType.expense
+                                ? -tx.amount
+                                : 0),
                   );
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 14),
@@ -643,6 +1114,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             children: [
                               for (int i = 0; i < items.length; i++) ...[
                                 _TransactionRow(
+                                  store: widget.store,
                                   tx: items[i],
                                   onTap: () => showTransactionSheet(
                                     context,
@@ -668,6 +1140,54 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _QuickToolPill extends StatelessWidget {
+  const _QuickToolPill({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () {
+        HapticFeedback.lightImpact();
+        onTap();
+      },
+      borderRadius: BorderRadius.circular(99),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: PastelColors.cardBg,
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(color: PastelColors.cardBorder),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 15, color: color),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: PastelColors.ink,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -785,6 +1305,8 @@ class _QuickSummaryCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontSize: 11,
                 color: PastelColors.muted,
@@ -830,7 +1352,7 @@ class _FilterChipPill extends StatelessWidget {
       borderRadius: BorderRadius.circular(99),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
         decoration: BoxDecoration(
           color: selected ? PastelColors.ink : PastelColors.cardBg,
           borderRadius: BorderRadius.circular(99),
@@ -841,7 +1363,7 @@ class _FilterChipPill extends StatelessWidget {
         child: Text(
           label,
           style: TextStyle(
-            fontSize: 12.5,
+            fontSize: 12,
             fontWeight: FontWeight.w700,
             color: selected ? Colors.white : PastelColors.muted,
           ),
@@ -853,22 +1375,30 @@ class _FilterChipPill extends StatelessWidget {
 
 class _TransactionRow extends StatelessWidget {
   const _TransactionRow({
+    required this.store,
     required this.tx,
     required this.onTap,
     required this.onDelete,
   });
 
+  final FinanceStore store;
   final FinanceTransaction tx;
   final VoidCallback onTap;
   final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
-    final cat = tx.category;
+    final cat = store.categoryForTransaction(tx);
     final isIncome = tx.type == TransactionType.income;
+    final isTransfer = tx.type == TransactionType.transfer;
     final showRoleBadge = tx.addedByRole == FamilyRoles.suami ||
         tx.addedByRole == FamilyRoles.istri;
     final roleColor = FamilyRoles.colorFor(tx.addedByRole);
+    final walletName = store.walletNameById(tx.walletId);
+    final subtitleParts = <String>[
+      if (tx.note.isNotEmpty) tx.note,
+      if (!isTransfer) walletName,
+    ];
 
     return InkWell(
       onTap: onTap,
@@ -928,14 +1458,14 @@ class _TransactionRow extends StatelessWidget {
                       ],
                     ],
                   ),
-                  if (tx.note.isNotEmpty) ...[
+                  if (subtitleParts.isNotEmpty) ...[
                     const SizedBox(height: 2),
                     Text(
-                      tx.note,
+                      subtitleParts.join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 12,
                         color: PastelColors.muted,
                       ),
                     ),
@@ -945,14 +1475,20 @@ class _TransactionRow extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Text(
-              IdFormatters.rupiah(
-                isIncome ? tx.amount : -tx.amount,
-                showSign: true,
-              ),
+              isTransfer
+                  ? IdFormatters.rupiah(tx.amount)
+                  : IdFormatters.rupiah(
+                      isIncome ? tx.amount : -tx.amount,
+                      showSign: true,
+                    ),
               style: TextStyle(
                 fontWeight: FontWeight.w800,
                 fontSize: 14,
-                color: isIncome ? PastelColors.income : PastelColors.expense,
+                color: isTransfer
+                    ? const Color(0xFF0284C7)
+                    : isIncome
+                        ? PastelColors.income
+                        : PastelColors.expense,
               ),
             ),
             IconButton(

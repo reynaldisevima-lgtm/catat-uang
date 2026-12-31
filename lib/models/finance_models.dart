@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-enum TransactionType { expense, income }
+enum TransactionType { expense, income, transfer }
+
+enum WalletKind { cash, bank, ewallet, credit }
 
 enum DebtType {
   /// Uang yang harus saya bayar ke orang lain
@@ -8,6 +10,18 @@ enum DebtType {
 
   /// Uang orang lain yang harus dibayar ke saya (piutang)
   owedToMe,
+}
+
+Color parseHexColor(String hex, {Color fallback = const Color(0xFF0F9D8A)}) {
+  final clean = hex.replaceAll('#', '').trim();
+  if (clean.length == 6) {
+    final v = int.tryParse('FF$clean', radix: 16);
+    if (v != null) return Color(v);
+  } else if (clean.length == 8) {
+    final v = int.tryParse(clean, radix: 16);
+    if (v != null) return Color(v);
+  }
+  return fallback;
 }
 
 class FamilyRoles {
@@ -80,6 +94,175 @@ class FamilyBook {
   }
 }
 
+// -----------------------------------------------------------------------------
+// Wallets (Multi-Dompet / Sumber Dana)
+// -----------------------------------------------------------------------------
+
+class WalletIcons {
+  static const Map<String, IconData> byId = {
+    'cash': Icons.payments_rounded,
+    'bank': Icons.account_balance_rounded,
+    'ewallet': Icons.phone_android_rounded,
+    'credit': Icons.credit_card_rounded,
+    'savings': Icons.savings_rounded,
+    'wallet': Icons.account_balance_wallet_rounded,
+  };
+
+  static const List<String> palette = [
+    '#0F9D8A',
+    '#2563EB',
+    '#7C3AED',
+    '#DB2777',
+    '#EA580C',
+    '#D97706',
+    '#059669',
+    '#0891B2',
+  ];
+
+  static IconData iconFor(String id) =>
+      byId[id] ?? Icons.account_balance_wallet_rounded;
+
+  static String labelForKind(WalletKind kind) {
+    switch (kind) {
+      case WalletKind.cash:
+        return 'Tunai';
+      case WalletKind.bank:
+        return 'Rekening Bank';
+      case WalletKind.ewallet:
+        return 'E-Wallet';
+      case WalletKind.credit:
+        return 'Kartu Kredit';
+    }
+  }
+}
+
+class WalletAccount {
+  const WalletAccount({
+    required this.id,
+    required this.name,
+    required this.kind,
+    required this.initialBalance,
+    required this.colorHex,
+    required this.iconId,
+    required this.createdAt,
+    this.addedByUid = '',
+    this.addedByName = 'Saya',
+    this.addedByRole = FamilyRoles.pribadi,
+  });
+
+  final String id;
+  final String name;
+  final WalletKind kind;
+  final int initialBalance;
+  final String colorHex;
+  final String iconId;
+  final DateTime createdAt;
+  final String addedByUid;
+  final String addedByName;
+  final String addedByRole;
+
+  Color get color => parseHexColor(colorHex);
+  IconData get icon => WalletIcons.iconFor(iconId);
+  String get kindLabel => WalletIcons.labelForKind(kind);
+
+  WalletAccount copyWith({
+    String? id,
+    String? name,
+    WalletKind? kind,
+    int? initialBalance,
+    String? colorHex,
+    String? iconId,
+    DateTime? createdAt,
+    String? addedByUid,
+    String? addedByName,
+    String? addedByRole,
+  }) {
+    return WalletAccount(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      kind: kind ?? this.kind,
+      initialBalance: initialBalance ?? this.initialBalance,
+      colorHex: colorHex ?? this.colorHex,
+      iconId: iconId ?? this.iconId,
+      createdAt: createdAt ?? this.createdAt,
+      addedByUid: addedByUid ?? this.addedByUid,
+      addedByName: addedByName ?? this.addedByName,
+      addedByRole: addedByRole ?? this.addedByRole,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'kind': kind.name,
+        'initialBalance': initialBalance,
+        'colorHex': colorHex,
+        'iconId': iconId,
+        'createdAt': createdAt.toIso8601String(),
+        'addedByUid': addedByUid,
+        'addedByName': addedByName,
+        'addedByRole': addedByRole,
+      };
+
+  factory WalletAccount.fromJson(Map<String, dynamic> json) {
+    final kindName = json['kind'] as String? ?? 'cash';
+    final kind = WalletKind.values.firstWhere(
+      (k) => k.name == kindName,
+      orElse: () => WalletKind.cash,
+    );
+    return WalletAccount(
+      id: json['id'] as String? ?? 'wallet_cash',
+      name: json['name'] as String? ?? 'Tunai',
+      kind: kind,
+      initialBalance: (json['initialBalance'] as num?)?.toInt() ?? 0,
+      colorHex: json['colorHex'] as String? ?? '#0F9D8A',
+      iconId: json['iconId'] as String? ?? kind.name,
+      createdAt:
+          DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now(),
+      addedByUid: json['addedByUid'] as String? ?? '',
+      addedByName: json['addedByName'] as String? ?? 'Saya',
+      addedByRole: json['addedByRole'] as String? ?? FamilyRoles.pribadi,
+    );
+  }
+
+  static List<WalletAccount> defaults() {
+    final base = DateTime(2026, 1, 1);
+    return [
+      WalletAccount(
+        id: 'wallet_cash',
+        name: 'Tunai',
+        kind: WalletKind.cash,
+        initialBalance: 0,
+        colorHex: '#0F9D8A',
+        iconId: 'cash',
+        createdAt: base,
+      ),
+      WalletAccount(
+        id: 'wallet_bank',
+        name: 'Rekening Bank',
+        kind: WalletKind.bank,
+        initialBalance: 0,
+        colorHex: '#2563EB',
+        iconId: 'bank',
+        createdAt: base,
+      ),
+      WalletAccount(
+        id: 'wallet_ewallet',
+        name: 'E-Wallet',
+        kind: WalletKind.ewallet,
+        initialBalance: 0,
+        colorHex: '#7C3AED',
+        iconId: 'ewallet',
+        createdAt: base,
+      ),
+    ];
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Categories (Built-in + Custom Categories)
+// -----------------------------------------------------------------------------
+
 class CategoryOption {
   const CategoryOption({
     required this.id,
@@ -87,6 +270,7 @@ class CategoryOption {
     required this.icon,
     required this.color,
     required this.type,
+    this.isCustom = false,
   });
 
   final String id;
@@ -94,9 +278,138 @@ class CategoryOption {
   final IconData icon;
   final Color color;
   final TransactionType type;
+  final bool isCustom;
+}
+
+class CustomCategoryIcons {
+  static const Map<String, IconData> byId = {
+    'star': Icons.star_rounded,
+    'coffee': Icons.local_cafe_rounded,
+    'baby': Icons.child_friendly_rounded,
+    'pet': Icons.pets_rounded,
+    'home': Icons.home_rounded,
+    'school': Icons.school_rounded,
+    'gift': Icons.card_giftcard_rounded,
+    'flight': Icons.flight_rounded,
+    'gym': Icons.fitness_center_rounded,
+    'car': Icons.directions_car_rounded,
+    'shop': Icons.shopping_cart_rounded,
+    'bill': Icons.bolt_rounded,
+    'heart': Icons.favorite_rounded,
+    'book': Icons.menu_book_rounded,
+    'work': Icons.work_rounded,
+    'invest': Icons.trending_up_rounded,
+  };
+
+  static const List<String> palette = [
+    '#EA580C',
+    '#DB2777',
+    '#7C3AED',
+    '#2563EB',
+    '#0F9D8A',
+    '#059669',
+    '#D97706',
+    '#E11D48',
+    '#0891B2',
+  ];
+
+  static IconData iconFor(String id) => byId[id] ?? Icons.label_rounded;
+}
+
+class CustomCategory {
+  const CustomCategory({
+    required this.id,
+    required this.label,
+    required this.type,
+    required this.iconId,
+    required this.colorHex,
+    required this.createdAt,
+    this.addedByUid = '',
+    this.addedByName = 'Saya',
+    this.addedByRole = FamilyRoles.pribadi,
+  });
+
+  final String id;
+  final String label;
+  final TransactionType type; // expense or income
+  final String iconId;
+  final String colorHex;
+  final DateTime createdAt;
+  final String addedByUid;
+  final String addedByName;
+  final String addedByRole;
+
+  CategoryOption toOption() => CategoryOption(
+        id: id,
+        label: label,
+        icon: CustomCategoryIcons.iconFor(iconId),
+        color: parseHexColor(colorHex),
+        type: type,
+        isCustom: true,
+      );
+
+  CustomCategory copyWith({
+    String? id,
+    String? label,
+    TransactionType? type,
+    String? iconId,
+    String? colorHex,
+    DateTime? createdAt,
+    String? addedByUid,
+    String? addedByName,
+    String? addedByRole,
+  }) {
+    return CustomCategory(
+      id: id ?? this.id,
+      label: label ?? this.label,
+      type: type ?? this.type,
+      iconId: iconId ?? this.iconId,
+      colorHex: colorHex ?? this.colorHex,
+      createdAt: createdAt ?? this.createdAt,
+      addedByUid: addedByUid ?? this.addedByUid,
+      addedByName: addedByName ?? this.addedByName,
+      addedByRole: addedByRole ?? this.addedByRole,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'label': label,
+        'type': type == TransactionType.income ? 'income' : 'expense',
+        'iconId': iconId,
+        'colorHex': colorHex,
+        'createdAt': createdAt.toIso8601String(),
+        'addedByUid': addedByUid,
+        'addedByName': addedByName,
+        'addedByRole': addedByRole,
+      };
+
+  factory CustomCategory.fromJson(Map<String, dynamic> json) {
+    final t = json['type'] as String? ?? 'expense';
+    return CustomCategory(
+      id: json['id'] as String? ?? '',
+      label: json['label'] as String? ?? 'Kustom',
+      type: t == 'income' ? TransactionType.income : TransactionType.expense,
+      iconId: json['iconId'] as String? ?? 'star',
+      colorHex: json['colorHex'] as String? ?? '#0F9D8A',
+      createdAt:
+          DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now(),
+      addedByUid: json['addedByUid'] as String? ?? '',
+      addedByName: json['addedByName'] as String? ?? 'Saya',
+      addedByRole: json['addedByRole'] as String? ?? FamilyRoles.pribadi,
+    );
+  }
 }
 
 class FinanceCategories {
+  static const CategoryOption transferCategory = CategoryOption(
+    id: 'transfer',
+    label: 'Transfer Dompet',
+    icon: Icons.swap_horiz_rounded,
+    color: Color(0xFF0284C7),
+    type: TransactionType.transfer,
+  );
+
   static const List<CategoryOption> expense = [
     CategoryOption(
       id: 'makan',
@@ -208,17 +521,214 @@ class FinanceCategories {
     ),
   ];
 
-  static List<CategoryOption> forType(TransactionType type) =>
-      type == TransactionType.expense ? expense : income;
+  static List<CategoryOption> forType(
+    TransactionType type, {
+    List<CustomCategory> custom = const [],
+  }) {
+    if (type == TransactionType.transfer) return const [transferCategory];
+    final builtIn = type == TransactionType.expense ? expense : income;
+    final extras = custom
+        .where((c) => c.type == type)
+        .map((c) => c.toOption())
+        .toList();
+    return [...builtIn, ...extras];
+  }
 
-  static CategoryOption findById(String id, TransactionType type) {
-    final list = forType(type);
+  static CategoryOption findById(
+    String id,
+    TransactionType type, {
+    List<CustomCategory> custom = const [],
+  }) {
+    if (type == TransactionType.transfer) return transferCategory;
+    final list = forType(type, custom: custom);
     for (final item in list) {
       if (item.id == id) return item;
     }
-    return list.last;
+    return (type == TransactionType.expense ? expense : income).last;
   }
 }
+
+// -----------------------------------------------------------------------------
+// Monthly Category Budget (Anggaran Bulanan)
+// -----------------------------------------------------------------------------
+
+class CategoryBudget {
+  const CategoryBudget({
+    required this.id,
+    required this.categoryId,
+    required this.monthlyLimit,
+    required this.createdAt,
+    this.addedByUid = '',
+    this.addedByName = 'Saya',
+    this.addedByRole = FamilyRoles.pribadi,
+  });
+
+  final String id;
+  final String categoryId;
+  final int monthlyLimit;
+  final DateTime createdAt;
+  final String addedByUid;
+  final String addedByName;
+  final String addedByRole;
+
+  CategoryBudget copyWith({
+    String? id,
+    String? categoryId,
+    int? monthlyLimit,
+    DateTime? createdAt,
+    String? addedByUid,
+    String? addedByName,
+    String? addedByRole,
+  }) {
+    return CategoryBudget(
+      id: id ?? this.id,
+      categoryId: categoryId ?? this.categoryId,
+      monthlyLimit: monthlyLimit ?? this.monthlyLimit,
+      createdAt: createdAt ?? this.createdAt,
+      addedByUid: addedByUid ?? this.addedByUid,
+      addedByName: addedByName ?? this.addedByName,
+      addedByRole: addedByRole ?? this.addedByRole,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'categoryId': categoryId,
+        'monthlyLimit': monthlyLimit,
+        'createdAt': createdAt.toIso8601String(),
+        'addedByUid': addedByUid,
+        'addedByName': addedByName,
+        'addedByRole': addedByRole,
+      };
+
+  factory CategoryBudget.fromJson(Map<String, dynamic> json) {
+    return CategoryBudget(
+      id: json['id'] as String? ?? '',
+      categoryId: json['categoryId'] as String? ?? 'makan',
+      monthlyLimit: (json['monthlyLimit'] as num?)?.toInt() ?? 0,
+      createdAt:
+          DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now(),
+      addedByUid: json['addedByUid'] as String? ?? '',
+      addedByName: json['addedByName'] as String? ?? 'Saya',
+      addedByRole: json['addedByRole'] as String? ?? FamilyRoles.pribadi,
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Recurring Transactions / Bills (Tagihan & Transaksi Rutin)
+// -----------------------------------------------------------------------------
+
+class RecurringTemplate {
+  const RecurringTemplate({
+    required this.id,
+    required this.title,
+    required this.type,
+    required this.amount,
+    required this.categoryId,
+    required this.walletId,
+    required this.dayOfMonth,
+    required this.createdAt,
+    this.note = '',
+    this.lastPaidMonth = '',
+    this.addedByUid = '',
+    this.addedByName = 'Saya',
+    this.addedByRole = FamilyRoles.pribadi,
+  });
+
+  final String id;
+  final String title;
+  final TransactionType type; // expense or income
+  final int amount;
+  final String categoryId;
+  final String walletId;
+  final int dayOfMonth; // 1..31
+  final DateTime createdAt;
+  final String note;
+  final String lastPaidMonth; // "YYYY-MM"
+  final String addedByUid;
+  final String addedByName;
+  final String addedByRole;
+
+  static String monthKey(DateTime dt) =>
+      '${dt.year}-${dt.month.toString().padLeft(2, '0')}';
+
+  bool isPaidForMonth(DateTime ref) => lastPaidMonth == monthKey(ref);
+
+  bool isDueNow(DateTime ref) => !isPaidForMonth(ref) && ref.day >= dayOfMonth;
+
+  RecurringTemplate copyWith({
+    String? id,
+    String? title,
+    TransactionType? type,
+    int? amount,
+    String? categoryId,
+    String? walletId,
+    int? dayOfMonth,
+    DateTime? createdAt,
+    String? note,
+    String? lastPaidMonth,
+    String? addedByUid,
+    String? addedByName,
+    String? addedByRole,
+  }) {
+    return RecurringTemplate(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      type: type ?? this.type,
+      amount: amount ?? this.amount,
+      categoryId: categoryId ?? this.categoryId,
+      walletId: walletId ?? this.walletId,
+      dayOfMonth: dayOfMonth ?? this.dayOfMonth,
+      createdAt: createdAt ?? this.createdAt,
+      note: note ?? this.note,
+      lastPaidMonth: lastPaidMonth ?? this.lastPaidMonth,
+      addedByUid: addedByUid ?? this.addedByUid,
+      addedByName: addedByName ?? this.addedByName,
+      addedByRole: addedByRole ?? this.addedByRole,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'type': type == TransactionType.income ? 'income' : 'expense',
+        'amount': amount,
+        'categoryId': categoryId,
+        'walletId': walletId,
+        'dayOfMonth': dayOfMonth,
+        'createdAt': createdAt.toIso8601String(),
+        'note': note,
+        'lastPaidMonth': lastPaidMonth,
+        'addedByUid': addedByUid,
+        'addedByName': addedByName,
+        'addedByRole': addedByRole,
+      };
+
+  factory RecurringTemplate.fromJson(Map<String, dynamic> json) {
+    final t = json['type'] as String? ?? 'expense';
+    return RecurringTemplate(
+      id: json['id'] as String? ?? '',
+      title: json['title'] as String? ?? '',
+      type: t == 'income' ? TransactionType.income : TransactionType.expense,
+      amount: (json['amount'] as num?)?.toInt() ?? 0,
+      categoryId: json['categoryId'] as String? ?? 'tagihan',
+      walletId: json['walletId'] as String? ?? 'wallet_cash',
+      dayOfMonth: ((json['dayOfMonth'] as num?)?.toInt() ?? 1).clamp(1, 31),
+      createdAt:
+          DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now(),
+      note: json['note'] as String? ?? '',
+      lastPaidMonth: json['lastPaidMonth'] as String? ?? '',
+      addedByUid: json['addedByUid'] as String? ?? '',
+      addedByName: json['addedByName'] as String? ?? 'Saya',
+      addedByRole: json['addedByRole'] as String? ?? FamilyRoles.pribadi,
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Transactions, Debts, Savings
+// -----------------------------------------------------------------------------
 
 class FinanceTransaction {
   const FinanceTransaction({
@@ -229,6 +739,8 @@ class FinanceTransaction {
     required this.date,
     this.note = '',
     this.merchant = '',
+    this.walletId = 'wallet_cash',
+    this.toWalletId = '',
     this.addedByUid = '',
     this.addedByName = 'Saya',
     this.addedByRole = FamilyRoles.pribadi,
@@ -242,6 +754,8 @@ class FinanceTransaction {
   final DateTime date;
   final String note;
   final String merchant;
+  final String walletId;
+  final String toWalletId;
   final String addedByUid;
   final String addedByName;
   final String addedByRole;
@@ -257,6 +771,8 @@ class FinanceTransaction {
     DateTime? date,
     String? note,
     String? merchant,
+    String? walletId,
+    String? toWalletId,
     String? addedByUid,
     String? addedByName,
     String? addedByRole,
@@ -270,6 +786,8 @@ class FinanceTransaction {
       date: date ?? this.date,
       note: note ?? this.note,
       merchant: merchant ?? this.merchant,
+      walletId: walletId ?? this.walletId,
+      toWalletId: toWalletId ?? this.toWalletId,
       addedByUid: addedByUid ?? this.addedByUid,
       addedByName: addedByName ?? this.addedByName,
       addedByRole: addedByRole ?? this.addedByRole,
@@ -285,6 +803,8 @@ class FinanceTransaction {
         'date': date.toIso8601String(),
         'note': note,
         'merchant': merchant,
+        'walletId': walletId,
+        'toWalletId': toWalletId,
         'addedByUid': addedByUid,
         'addedByName': addedByName,
         'addedByRole': addedByRole,
@@ -295,7 +815,9 @@ class FinanceTransaction {
     final typeName = json['type'] as String? ?? 'expense';
     final type = typeName == 'income'
         ? TransactionType.income
-        : TransactionType.expense;
+        : typeName == 'transfer'
+            ? TransactionType.transfer
+            : TransactionType.expense;
     final parsedDate =
         DateTime.tryParse(json['date'] as String? ?? '') ?? DateTime.now();
     return FinanceTransaction(
@@ -303,14 +825,23 @@ class FinanceTransaction {
       type: type,
       amount: (json['amount'] as num?)?.toInt() ?? 0,
       categoryId: json['categoryId'] as String? ??
-          (type == TransactionType.expense ? 'lainnya_keluar' : 'lainnya_masuk'),
+          (type == TransactionType.transfer
+              ? 'transfer'
+              : type == TransactionType.expense
+                  ? 'lainnya_keluar'
+                  : 'lainnya_masuk'),
       date: parsedDate,
       note: json['note'] as String? ?? '',
       merchant: json['merchant'] as String? ?? '',
+      walletId: (json['walletId'] as String?)?.isNotEmpty == true
+          ? json['walletId'] as String
+          : 'wallet_cash',
+      toWalletId: json['toWalletId'] as String? ?? '',
       addedByUid: json['addedByUid'] as String? ?? '',
       addedByName: json['addedByName'] as String? ?? 'Saya',
       addedByRole: json['addedByRole'] as String? ?? FamilyRoles.pribadi,
-      createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ?? parsedDate,
+      createdAt:
+          DateTime.tryParse(json['createdAt'] as String? ?? '') ?? parsedDate,
     );
   }
 }
@@ -374,8 +905,7 @@ class DebtRecord {
   final String addedByName;
   final String addedByRole;
 
-  int get remainingAmount =>
-      (totalAmount - paidAmount).clamp(0, totalAmount);
+  int get remainingAmount => (totalAmount - paidAmount).clamp(0, totalAmount);
 
   bool get isSettled => remainingAmount == 0 && totalAmount > 0;
 

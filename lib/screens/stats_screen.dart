@@ -6,6 +6,7 @@ import '../state/finance_store.dart';
 import '../theme/pastel_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/charts.dart';
+import '../widgets/feature_sheets.dart';
 
 class StatsScreen extends StatefulWidget {
   const StatsScreen({super.key, required this.store});
@@ -31,6 +32,17 @@ class _StatsScreenState extends State<StatsScreen> {
     });
   }
 
+  String _periodLabel() {
+    switch (_period) {
+      case PeriodFilter.daily:
+        return IdFormatters.groupDateLabel(_anchorDate);
+      case PeriodFilter.monthly:
+        return IdFormatters.monthYear(_anchorDate);
+      case PeriodFilter.all:
+        return 'Semua Waktu';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final items = widget.store.filteredTransactions(
@@ -41,6 +53,8 @@ class _StatsScreenState extends State<StatsScreen> {
     final totalExpense = widget.store.sumByType(items, TransactionType.expense);
     final net = totalIncome - totalExpense;
     final breakdown = widget.store.expenseBreakdown(items);
+    final roleSplits = widget.store.roleSplitSummary(items);
+    final budgetStatuses = widget.store.budgetStatusesForMonth(_anchorDate);
     final weeklyPoints = widget.store.last7DaysCashflow();
 
     final savingsRate =
@@ -48,11 +62,11 @@ class _StatsScreenState extends State<StatsScreen> {
 
     return CustomScrollView(
       slivers: [
-        const SliverAppBar(
+        SliverAppBar(
           pinned: true,
           backgroundColor: PastelColors.creamBg,
           surfaceTintColor: Colors.transparent,
-          title: Text(
+          title: const Text(
             'Statistik & Grafik',
             style: TextStyle(
               fontWeight: FontWeight.w900,
@@ -60,6 +74,21 @@ class _StatsScreenState extends State<StatsScreen> {
               color: PastelColors.ink,
             ),
           ),
+          actions: [
+            IconButton(
+              tooltip: 'Ekspor Laporan',
+              onPressed: () => showExportReportSheet(
+                context,
+                store: widget.store,
+                transactions: items,
+                periodLabel: _periodLabel(),
+              ),
+              icon: const Icon(
+                Icons.download_rounded,
+                color: PastelColors.mintDeep,
+              ),
+            ),
+          ],
         ),
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
@@ -108,9 +137,7 @@ class _StatsScreenState extends State<StatsScreen> {
                         icon: const Icon(Icons.chevron_left_rounded),
                       ),
                       Text(
-                        _period == PeriodFilter.daily
-                            ? IdFormatters.groupDateLabel(_anchorDate)
-                            : IdFormatters.monthYear(_anchorDate),
+                        _periodLabel(),
                         style: const TextStyle(
                           fontWeight: FontWeight.w800,
                           color: PastelColors.ink,
@@ -220,6 +247,236 @@ class _StatsScreenState extends State<StatsScreen> {
                 ),
               ),
               const SizedBox(height: 16),
+
+              // 6. Ringkasan Kontribusi Suami–Istri
+              _ChartSectionCard(
+                title: 'Ringkasan Suami–Istri',
+                subtitle: 'Kontribusi pemasukan & pengeluaran per pencatat',
+                child: roleSplits.isEmpty
+                    ? const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 12),
+                        child: Text(
+                          'Belum ada transaksi pada periode ini.',
+                          style: TextStyle(color: PastelColors.muted),
+                        ),
+                      )
+                    : Column(
+                        children: roleSplits.map((sp) {
+                          final roleColor = FamilyRoles.colorFor(sp.role);
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: roleColor.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: roleColor.withValues(alpha: 0.22),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        '${sp.role} · ${sp.transactionCount} transaksi',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w900,
+                                          fontSize: 13.5,
+                                          color: roleColor,
+                                        ),
+                                      ),
+                                    ),
+                                    Text(
+                                      '${sp.expenseShare.toStringAsFixed(0)}% keluar',
+                                      style: const TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: PastelColors.muted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        'Masuk: ${IdFormatters.rupiah(sp.income)}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: PastelColors.income,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        'Keluar: ${IdFormatters.rupiah(sp.expense)}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        textAlign: TextAlign.end,
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: PastelColors.expense,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 7),
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(99),
+                                  child: LinearProgressIndicator(
+                                    value: (sp.expenseShare / 100)
+                                        .clamp(0.0, 1.0),
+                                    minHeight: 6,
+                                    backgroundColor: Colors.white,
+                                    valueColor:
+                                        AlwaysStoppedAnimation(roleColor),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }).toList(),
+                      ),
+              ),
+              const SizedBox(height: 16),
+
+              // 2. Anggaran Bulanan (Budget Limit per Kategori)
+              _ChartSectionCard(
+                title: 'Anggaran Bulanan',
+                subtitle:
+                    'Batas pengeluaran per kategori · ${IdFormatters.monthYear(_anchorDate)}',
+                trailing: TextButton(
+                  onPressed: () => showBudgetsSheet(
+                    context,
+                    store: widget.store,
+                    monthRef: _anchorDate,
+                  ),
+                  child: const Text(
+                    'Atur',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+                child: budgetStatuses.isEmpty
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Text(
+                            'Belum ada batas anggaran bulanan.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: PastelColors.muted,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          OutlinedButton.icon(
+                            onPressed: () => showBudgetsSheet(
+                              context,
+                              store: widget.store,
+                              monthRef: _anchorDate,
+                            ),
+                            icon: const Icon(Icons.add_rounded, size: 18),
+                            label: const Text('Buat Batas Anggaran'),
+                          ),
+                        ],
+                      )
+                    : Column(
+                        children: budgetStatuses.map((st) {
+                          final barColor = st.isOverBudget
+                              ? PastelColors.expense
+                              : st.isWarning
+                                  ? PastelColors.savings
+                                  : PastelColors.mintPrimary;
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(st.category.icon,
+                                        size: 16, color: st.category.color),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        st.category.label,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 13.5,
+                                          color: PastelColors.ink,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '${(st.ratio * 100).toStringAsFixed(0)}%',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w900,
+                                        color: barColor,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 5),
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(99),
+                                  child: LinearProgressIndicator(
+                                    value: st.ratio.clamp(0.0, 1.0),
+                                    minHeight: 7,
+                                    backgroundColor: const Color(0xFFF3ECE2),
+                                    valueColor:
+                                        AlwaysStoppedAnimation(barColor),
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        '${IdFormatters.rupiah(st.spent)} / ${IdFormatters.rupiah(st.budget.monthlyLimit)}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          color: PastelColors.muted,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                    Text(
+                                      st.isOverBudget
+                                          ? 'Lebih ${IdFormatters.compactRupiah(-st.remaining)}'
+                                          : 'Sisa ${IdFormatters.compactRupiah(st.remaining)}',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: st.isOverBudget
+                                            ? PastelColors.expense
+                                            : PastelColors.mintDeep,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          );
+                        }).toList(),
+                      ),
+              ),
+              const SizedBox(height: 16),
               _ChartSectionCard(
                 title: 'Pengeluaran per Kategori',
                 subtitle: 'Distribusi pengeluaran pada periode terpilih',
@@ -297,11 +554,13 @@ class _ChartSectionCard extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.child,
+    this.trailing,
   });
 
   final String title;
   final String subtitle;
   final Widget child;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -315,23 +574,35 @@ class _ChartSectionCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: PastelColors.ink,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: PastelColors.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: PastelColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              ?trailing,
+            ],
           ),
-          const SizedBox(height: 3),
-          Text(
-            subtitle,
-            style: const TextStyle(
-              fontSize: 12.5,
-              color: PastelColors.muted,
-            ),
-          ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
           child,
         ],
       ),

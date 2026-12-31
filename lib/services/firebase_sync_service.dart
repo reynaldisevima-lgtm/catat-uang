@@ -67,11 +67,19 @@ class BookDataSnapshot {
     required this.transactions,
     required this.debts,
     required this.savingsGoals,
+    required this.wallets,
+    required this.budgets,
+    required this.recurringTemplates,
+    required this.customCategories,
   });
 
   final List<FinanceTransaction> transactions;
   final List<DebtRecord> debts;
   final List<SavingsGoal> savingsGoals;
+  final List<WalletAccount> wallets;
+  final List<CategoryBudget> budgets;
+  final List<RecurringTemplate> recurringTemplates;
+  final List<CustomCategory> customCategories;
 }
 
 class FirebaseSyncService {
@@ -185,7 +193,6 @@ class FirebaseSyncService {
   Future<List<FamilyBook>> fetchBooksForUser(CloudUserSession session) async {
     final results = <String, FamilyBook>{};
 
-    // 1. Books where user is a member
     final memberDocs = await _runBookArrayContainsQuery(
       idToken: session.idToken,
       fieldPath: 'memberIds',
@@ -195,7 +202,6 @@ class FirebaseSyncService {
       results[b.id] = b;
     }
 
-    // 2. Books where user's email is invited
     if (session.email.isNotEmpty) {
       final invitedDocs = await _runBookArrayContainsQuery(
         idToken: session.idToken,
@@ -239,7 +245,8 @@ class FirebaseSyncService {
     final rows = jsonDecode(res.body) as List<dynamic>;
     final books = <FamilyBook>[];
     for (final row in rows) {
-      if (row is Map<String, dynamic> && row['document'] is Map<String, dynamic>) {
+      if (row is Map<String, dynamic> &&
+          row['document'] is Map<String, dynamic>) {
         books.add(_bookFromDoc(row['document'] as Map<String, dynamic>));
       }
     }
@@ -341,7 +348,7 @@ class FirebaseSyncService {
   }
 
   // ---------------------------------------------------------------------------
-  // Book Subcollections: transactions, debts, savings
+  // Book Subcollections
   // ---------------------------------------------------------------------------
 
   Future<BookDataSnapshot> fetchBookData({
@@ -352,12 +359,20 @@ class FirebaseSyncService {
       _listCollection(session.idToken, 'books/$bookId/transactions'),
       _listCollection(session.idToken, 'books/$bookId/debts'),
       _listCollection(session.idToken, 'books/$bookId/savings'),
+      _listCollection(session.idToken, 'books/$bookId/wallets'),
+      _listCollection(session.idToken, 'books/$bookId/budgets'),
+      _listCollection(session.idToken, 'books/$bookId/recurring'),
+      _listCollection(session.idToken, 'books/$bookId/categories'),
     ]);
 
     return BookDataSnapshot(
       transactions: results[0].map(_txFromDoc).toList(),
       debts: results[1].map(_debtFromDoc).toList(),
       savingsGoals: results[2].map(_goalFromDoc).toList(),
+      wallets: results[3].map(_walletFromDoc).toList(),
+      budgets: results[4].map(_budgetFromDoc).toList(),
+      recurringTemplates: results[5].map(_recurringFromDoc).toList(),
+      customCategories: results[6].map(_categoryFromDoc).toList(),
     );
   }
 
@@ -375,11 +390,14 @@ class FirebaseSyncService {
         'fields': {
           'type': _str(tx.type.name),
           'amount': _int(tx.amount),
-          'categoryId': _str(tx.categoryId),
+          'categoryId': _str(_clip(tx.categoryId, 40)),
           'date': _ts(tx.date),
           'note': _str(_clip(tx.note, 240)),
           'merchant': _str(_clip(tx.merchant, 100)),
-          'addedByUid': _str(tx.addedByUid.isNotEmpty ? tx.addedByUid : session.uid),
+          'walletId': _str(_clip(tx.walletId, 64)),
+          'toWalletId': _str(_clip(tx.toWalletId, 64)),
+          'addedByUid':
+              _str(tx.addedByUid.isNotEmpty ? tx.addedByUid : session.uid),
           'addedByName': _str(
             _clip(
               tx.addedByName.isNotEmpty ? tx.addedByName : session.displayName,
@@ -399,15 +417,9 @@ class FirebaseSyncService {
     required CloudUserSession session,
     required String bookId,
     required String txId,
-  }) async {
-    final res = await _client.delete(
-      Uri.parse('$_docsBase/books/$bookId/transactions/$txId'),
-      headers: _headers(session.idToken),
-    );
-    if (res.statusCode != 404) {
-      _checkOk(res, 'Gagal menghapus transaksi cloud');
-    }
-  }
+  }) =>
+      _deleteDoc(session.idToken, 'books/$bookId/transactions/$txId',
+          'Gagal menghapus transaksi cloud');
 
   Future<void> upsertDebt({
     required CloudUserSession session,
@@ -426,13 +438,16 @@ class FirebaseSyncService {
           'dueDate': _str(debt.dueDate?.toIso8601String() ?? ''),
           'note': _str(_clip(debt.note, 240)),
           'paymentsJson': _str(
-            _clip(jsonEncode(debt.payments.map((p) => p.toJson()).toList()), 10000),
+            _clip(jsonEncode(debt.payments.map((p) => p.toJson()).toList()),
+                10000),
           ),
           'addedByUid':
               _str(debt.addedByUid.isNotEmpty ? debt.addedByUid : session.uid),
           'addedByName': _str(
             _clip(
-              debt.addedByName.isNotEmpty ? debt.addedByName : session.displayName,
+              debt.addedByName.isNotEmpty
+                  ? debt.addedByName
+                  : session.displayName,
               80,
             ),
           ),
@@ -449,15 +464,9 @@ class FirebaseSyncService {
     required CloudUserSession session,
     required String bookId,
     required String debtId,
-  }) async {
-    final res = await _client.delete(
-      Uri.parse('$_docsBase/books/$bookId/debts/$debtId'),
-      headers: _headers(session.idToken),
-    );
-    if (res.statusCode != 404) {
-      _checkOk(res, 'Gagal menghapus hutang cloud');
-    }
-  }
+  }) =>
+      _deleteDoc(session.idToken, 'books/$bookId/debts/$debtId',
+          'Gagal menghapus hutang cloud');
 
   Future<void> upsertSavingsGoal({
     required CloudUserSession session,
@@ -476,13 +485,16 @@ class FirebaseSyncService {
           'targetDate': _str(goal.targetDate?.toIso8601String() ?? ''),
           'note': _str(_clip(goal.note, 240)),
           'entriesJson': _str(
-            _clip(jsonEncode(goal.entries.map((e) => e.toJson()).toList()), 10000),
+            _clip(jsonEncode(goal.entries.map((e) => e.toJson()).toList()),
+                10000),
           ),
           'addedByUid':
               _str(goal.addedByUid.isNotEmpty ? goal.addedByUid : session.uid),
           'addedByName': _str(
             _clip(
-              goal.addedByName.isNotEmpty ? goal.addedByName : session.displayName,
+              goal.addedByName.isNotEmpty
+                  ? goal.addedByName
+                  : session.displayName,
               80,
             ),
           ),
@@ -499,19 +511,186 @@ class FirebaseSyncService {
     required CloudUserSession session,
     required String bookId,
     required String goalId,
+  }) =>
+      _deleteDoc(session.idToken, 'books/$bookId/savings/$goalId',
+          'Gagal menghapus tabungan cloud');
+
+  Future<void> upsertWallet({
+    required CloudUserSession session,
+    required String bookId,
+    required WalletAccount wallet,
   }) async {
-    final res = await _client.delete(
-      Uri.parse('$_docsBase/books/$bookId/savings/$goalId'),
+    final res = await _client.patch(
+      Uri.parse('$_docsBase/books/$bookId/wallets/${wallet.id}'),
       headers: _headers(session.idToken),
+      body: jsonEncode({
+        'fields': {
+          'name': _str(_clip(wallet.name, 60)),
+          'kind': _str(wallet.kind.name),
+          'initialBalance': _int(wallet.initialBalance),
+          'colorHex': _str(_clip(wallet.colorHex, 10)),
+          'iconId': _str(_clip(wallet.iconId, 32)),
+          'addedByUid': _str(
+              wallet.addedByUid.isNotEmpty ? wallet.addedByUid : session.uid),
+          'addedByName': _str(
+            _clip(
+              wallet.addedByName.isNotEmpty
+                  ? wallet.addedByName
+                  : session.displayName,
+              80,
+            ),
+          ),
+          'addedByRole': _str(wallet.addedByRole),
+          'createdAt': _ts(wallet.createdAt),
+          'updatedAt': _ts(DateTime.now()),
+        },
+      }),
     );
-    if (res.statusCode != 404) {
-      _checkOk(res, 'Gagal menghapus tabungan cloud');
-    }
+    _checkOk(res, 'Gagal sinkronisasi dompet');
   }
+
+  Future<void> deleteWallet({
+    required CloudUserSession session,
+    required String bookId,
+    required String walletId,
+  }) =>
+      _deleteDoc(session.idToken, 'books/$bookId/wallets/$walletId',
+          'Gagal menghapus dompet cloud');
+
+  Future<void> upsertBudget({
+    required CloudUserSession session,
+    required String bookId,
+    required CategoryBudget budget,
+  }) async {
+    final res = await _client.patch(
+      Uri.parse('$_docsBase/books/$bookId/budgets/${budget.id}'),
+      headers: _headers(session.idToken),
+      body: jsonEncode({
+        'fields': {
+          'categoryId': _str(_clip(budget.categoryId, 40)),
+          'monthlyLimit': _int(budget.monthlyLimit),
+          'addedByUid': _str(
+              budget.addedByUid.isNotEmpty ? budget.addedByUid : session.uid),
+          'addedByName': _str(
+            _clip(
+              budget.addedByName.isNotEmpty
+                  ? budget.addedByName
+                  : session.displayName,
+              80,
+            ),
+          ),
+          'addedByRole': _str(budget.addedByRole),
+          'createdAt': _ts(budget.createdAt),
+          'updatedAt': _ts(DateTime.now()),
+        },
+      }),
+    );
+    _checkOk(res, 'Gagal sinkronisasi anggaran');
+  }
+
+  Future<void> deleteBudget({
+    required CloudUserSession session,
+    required String bookId,
+    required String budgetId,
+  }) =>
+      _deleteDoc(session.idToken, 'books/$bookId/budgets/$budgetId',
+          'Gagal menghapus anggaran cloud');
+
+  Future<void> upsertRecurring({
+    required CloudUserSession session,
+    required String bookId,
+    required RecurringTemplate rec,
+  }) async {
+    final res = await _client.patch(
+      Uri.parse('$_docsBase/books/$bookId/recurring/${rec.id}'),
+      headers: _headers(session.idToken),
+      body: jsonEncode({
+        'fields': {
+          'title': _str(_clip(rec.title, 80)),
+          'type': _str(rec.type == TransactionType.income ? 'income' : 'expense'),
+          'amount': _int(rec.amount),
+          'categoryId': _str(_clip(rec.categoryId, 40)),
+          'walletId': _str(_clip(rec.walletId, 64)),
+          'dayOfMonth': _int(rec.dayOfMonth.clamp(1, 31)),
+          'note': _str(_clip(rec.note, 240)),
+          'lastPaidMonth': _str(_clip(rec.lastPaidMonth, 10)),
+          'addedByUid':
+              _str(rec.addedByUid.isNotEmpty ? rec.addedByUid : session.uid),
+          'addedByName': _str(
+            _clip(
+              rec.addedByName.isNotEmpty ? rec.addedByName : session.displayName,
+              80,
+            ),
+          ),
+          'addedByRole': _str(rec.addedByRole),
+          'createdAt': _ts(rec.createdAt),
+          'updatedAt': _ts(DateTime.now()),
+        },
+      }),
+    );
+    _checkOk(res, 'Gagal sinkronisasi tagihan rutin');
+  }
+
+  Future<void> deleteRecurring({
+    required CloudUserSession session,
+    required String bookId,
+    required String recId,
+  }) =>
+      _deleteDoc(session.idToken, 'books/$bookId/recurring/$recId',
+          'Gagal menghapus tagihan rutin cloud');
+
+  Future<void> upsertCustomCategory({
+    required CloudUserSession session,
+    required String bookId,
+    required CustomCategory cat,
+  }) async {
+    final res = await _client.patch(
+      Uri.parse('$_docsBase/books/$bookId/categories/${cat.id}'),
+      headers: _headers(session.idToken),
+      body: jsonEncode({
+        'fields': {
+          'label': _str(_clip(cat.label, 40)),
+          'type': _str(cat.type == TransactionType.income ? 'income' : 'expense'),
+          'iconId': _str(_clip(cat.iconId, 32)),
+          'colorHex': _str(_clip(cat.colorHex, 10)),
+          'addedByUid':
+              _str(cat.addedByUid.isNotEmpty ? cat.addedByUid : session.uid),
+          'addedByName': _str(
+            _clip(
+              cat.addedByName.isNotEmpty ? cat.addedByName : session.displayName,
+              80,
+            ),
+          ),
+          'addedByRole': _str(cat.addedByRole),
+          'createdAt': _ts(cat.createdAt),
+          'updatedAt': _ts(DateTime.now()),
+        },
+      }),
+    );
+    _checkOk(res, 'Gagal sinkronisasi kategori kustom');
+  }
+
+  Future<void> deleteCustomCategory({
+    required CloudUserSession session,
+    required String bookId,
+    required String catId,
+  }) =>
+      _deleteDoc(session.idToken, 'books/$bookId/categories/$catId',
+          'Gagal menghapus kategori kustom cloud');
 
   // ---------------------------------------------------------------------------
   // Firestore REST JSON Helpers
   // ---------------------------------------------------------------------------
+
+  Future<void> _deleteDoc(String idToken, String path, String errLabel) async {
+    final res = await _client.delete(
+      Uri.parse('$_docsBase/$path'),
+      headers: _headers(idToken),
+    );
+    if (res.statusCode != 404) {
+      _checkOk(res, errLabel);
+    }
+  }
 
   Future<List<Map<String, dynamic>>> _listCollection(
     String idToken,
@@ -550,7 +729,8 @@ class FirebaseSyncService {
     return name.split('/').last;
   }
 
-  static String _readStr(Map<String, dynamic> f, String key, [String def = '']) {
+  static String _readStr(Map<String, dynamic> f, String key,
+      [String def = '']) {
     final raw = f[key] as Map<String, dynamic>?;
     return raw?['stringValue'] as String? ?? def;
   }
@@ -596,16 +776,22 @@ class FirebaseSyncService {
   static FinanceTransaction _txFromDoc(Map<String, dynamic> doc) {
     final f = doc['fields'] as Map<String, dynamic>? ?? const {};
     final typeStr = _readStr(f, 'type', 'expense');
+    final type = typeStr == 'income'
+        ? TransactionType.income
+        : typeStr == 'transfer'
+            ? TransactionType.transfer
+            : TransactionType.expense;
+    final w = _readStr(f, 'walletId', 'wallet_cash');
     return FinanceTransaction(
       id: _docId(doc),
-      type: typeStr == 'income'
-          ? TransactionType.income
-          : TransactionType.expense,
+      type: type,
       amount: _readInt(f, 'amount'),
       categoryId: _readStr(f, 'categoryId', 'belanja'),
       date: _readTs(f, 'date'),
       note: _readStr(f, 'note'),
       merchant: _readStr(f, 'merchant'),
+      walletId: w.isNotEmpty ? w : 'wallet_cash',
+      toWalletId: _readStr(f, 'toWalletId'),
       addedByUid: _readStr(f, 'addedByUid'),
       addedByName: _readStr(f, 'addedByName', 'Pasangan'),
       addedByRole: _readStr(f, 'addedByRole', FamilyRoles.pribadi),
@@ -666,6 +852,80 @@ class FirebaseSyncService {
       targetDate: targetRaw.isNotEmpty ? DateTime.tryParse(targetRaw) : null,
       note: _readStr(f, 'note'),
       entries: entries,
+      addedByUid: _readStr(f, 'addedByUid'),
+      addedByName: _readStr(f, 'addedByName', 'Pasangan'),
+      addedByRole: _readStr(f, 'addedByRole', FamilyRoles.pribadi),
+    );
+  }
+
+  static WalletAccount _walletFromDoc(Map<String, dynamic> doc) {
+    final f = doc['fields'] as Map<String, dynamic>? ?? const {};
+    final kindStr = _readStr(f, 'kind', 'cash');
+    final kind = WalletKind.values.firstWhere(
+      (k) => k.name == kindStr,
+      orElse: () => WalletKind.cash,
+    );
+    return WalletAccount(
+      id: _docId(doc),
+      name: _readStr(f, 'name', 'Dompet'),
+      kind: kind,
+      initialBalance: _readInt(f, 'initialBalance'),
+      colorHex: _readStr(f, 'colorHex', '#0F9D8A'),
+      iconId: _readStr(f, 'iconId', kind.name),
+      createdAt: _readTs(f, 'createdAt'),
+      addedByUid: _readStr(f, 'addedByUid'),
+      addedByName: _readStr(f, 'addedByName', 'Pasangan'),
+      addedByRole: _readStr(f, 'addedByRole', FamilyRoles.pribadi),
+    );
+  }
+
+  static CategoryBudget _budgetFromDoc(Map<String, dynamic> doc) {
+    final f = doc['fields'] as Map<String, dynamic>? ?? const {};
+    return CategoryBudget(
+      id: _docId(doc),
+      categoryId: _readStr(f, 'categoryId', 'makan'),
+      monthlyLimit: _readInt(f, 'monthlyLimit'),
+      createdAt: _readTs(f, 'createdAt'),
+      addedByUid: _readStr(f, 'addedByUid'),
+      addedByName: _readStr(f, 'addedByName', 'Pasangan'),
+      addedByRole: _readStr(f, 'addedByRole', FamilyRoles.pribadi),
+    );
+  }
+
+  static RecurringTemplate _recurringFromDoc(Map<String, dynamic> doc) {
+    final f = doc['fields'] as Map<String, dynamic>? ?? const {};
+    final typeStr = _readStr(f, 'type', 'expense');
+    return RecurringTemplate(
+      id: _docId(doc),
+      title: _readStr(f, 'title'),
+      type: typeStr == 'income'
+          ? TransactionType.income
+          : TransactionType.expense,
+      amount: _readInt(f, 'amount'),
+      categoryId: _readStr(f, 'categoryId', 'tagihan'),
+      walletId: _readStr(f, 'walletId', 'wallet_cash'),
+      dayOfMonth: _readInt(f, 'dayOfMonth', 1).clamp(1, 31),
+      note: _readStr(f, 'note'),
+      lastPaidMonth: _readStr(f, 'lastPaidMonth'),
+      createdAt: _readTs(f, 'createdAt'),
+      addedByUid: _readStr(f, 'addedByUid'),
+      addedByName: _readStr(f, 'addedByName', 'Pasangan'),
+      addedByRole: _readStr(f, 'addedByRole', FamilyRoles.pribadi),
+    );
+  }
+
+  static CustomCategory _categoryFromDoc(Map<String, dynamic> doc) {
+    final f = doc['fields'] as Map<String, dynamic>? ?? const {};
+    final typeStr = _readStr(f, 'type', 'expense');
+    return CustomCategory(
+      id: _docId(doc),
+      label: _readStr(f, 'label', 'Kustom'),
+      type: typeStr == 'income'
+          ? TransactionType.income
+          : TransactionType.expense,
+      iconId: _readStr(f, 'iconId', 'star'),
+      colorHex: _readStr(f, 'colorHex', '#0F9D8A'),
+      createdAt: _readTs(f, 'createdAt'),
       addedByUid: _readStr(f, 'addedByUid'),
       addedByName: _readStr(f, 'addedByName', 'Pasangan'),
       addedByRole: _readStr(f, 'addedByRole', FamilyRoles.pribadi),
