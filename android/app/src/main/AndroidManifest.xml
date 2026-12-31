@@ -29,8 +29,19 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="catatuang" android:host="auth" />
+                <data android:scheme="catatuang" android:host="notif" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".BankNotificationListenerService"
+            android:label="CatatUang Pembaca Notif Bank"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
 
         <provider
             android:name="androidx.core.content.FileProvider"

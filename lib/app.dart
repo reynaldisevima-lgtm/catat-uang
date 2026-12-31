@@ -5,6 +5,7 @@ import 'screens/debts_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/savings_screen.dart';
 import 'screens/stats_screen.dart';
+import 'services/ios_native_bridge.dart';
 import 'state/finance_store.dart';
 import 'theme/pastel_theme.dart';
 import 'widgets/animated_icons.dart';
@@ -95,8 +96,34 @@ class _MainShell extends StatefulWidget {
   State<_MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<_MainShell> {
+class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
   int _tabIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    IosNativeBridge.setOnBankNotifReceived(() {
+      widget.store.syncNativeBankNotifs();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      widget.store.syncNativeBankNotifs();
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    IosNativeBridge.setOnBankNotifReceived(null);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      widget.store.syncNativeBankNotifs();
+    }
+  }
 
   void _selectTab(int idx) {
     if (_tabIndex == idx) return;

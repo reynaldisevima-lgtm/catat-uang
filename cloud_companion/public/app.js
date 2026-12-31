@@ -289,6 +289,119 @@ function parseReceiptText(rawText) {
 }
 
 // ============================================================================
+// Indonesian Bank & E-Wallet Notification Parser (Matches Flutter BankNotifParser)
+// ============================================================================
+
+const BANK_APPS = [
+  { id: 'bca', name: 'BCA / myBCA', kind: 'bank', keywords: ['bca', 'mybca', 'm-bca', 'flazz', 'blu'] },
+  { id: 'mandiri', name: "Livin' Mandiri", kind: 'bank', keywords: ['mandiri', "livin'", 'livin'] },
+  { id: 'bri', name: 'BRImo', kind: 'bank', keywords: ['brimo', 'bri'] },
+  { id: 'bni', name: 'wondr / BNI', kind: 'bank', keywords: ['wondr', 'bni'] },
+  { id: 'bsi', name: 'BSI / BYOND', kind: 'bank', keywords: ['bsi', 'byond'] },
+  { id: 'seabank', name: 'SeaBank', kind: 'bank', keywords: ['seabank'] },
+  { id: 'jago', name: 'Bank Jago', kind: 'bank', keywords: ['jago'] },
+  { id: 'cimb', name: 'OCTO / CIMB', kind: 'bank', keywords: ['octo', 'cimb'] },
+  { id: 'gopay', name: 'GoPay', kind: 'ewallet', keywords: ['gopay', 'gojek'] },
+  { id: 'ovo', name: 'OVO', kind: 'ewallet', keywords: ['ovo'] },
+  { id: 'dana', name: 'DANA', kind: 'ewallet', keywords: ['dana'] },
+  { id: 'shopeepay', name: 'ShopeePay', kind: 'ewallet', keywords: ['shopeepay', 'spay'] },
+  { id: 'linkaja', name: 'LinkAja', kind: 'ewallet', keywords: ['linkaja'] },
+];
+
+const BANK_NOTIF_SAMPLES = [
+  { label: 'BCA Masuk', text: 'myBCA: Transfer masuk sebesar Rp 1.500.000 dari PT MAJU JAYA berhasil diterima' },
+  { label: "Livin' QRIS", text: "Livin' by Mandiri: Pembayaran QRIS di INDOMARET sebesar Rp 48.500 berhasil" },
+  { label: 'GoPay Kopi', text: 'GoPay: Pembayaran berhasil Rp 29.000 di Kopi Kenangan menggunakan GoPay' },
+  { label: 'SeaBank Terima', text: 'SeaBank: Dana masuk Rp 250.000 dari Budi Santoso telah diterima di SeaBank' },
+];
+
+function matchWalletForBankNotif(sourceId, sourceName, fallbackKind) {
+  const ws = activeWallets();
+  const sId = (sourceId || '').toLowerCase();
+  const sFirst = (sourceName || '').toLowerCase().split(' ')[0];
+  for (const w of ws) {
+    const lo = (w.name || '').toLowerCase();
+    if (sId && sId !== 'generic' && lo.includes(sId)) return w.id;
+    if (sFirst && lo.includes(sFirst)) return w.id;
+  }
+  const byKind = ws.find(w => w.kind === fallbackKind);
+  return byKind ? byKind.id : defaultWalletId();
+}
+
+function parseBankNotif(rawText) {
+  const text = String(rawText || '').trim();
+  if (text.length < 6) return null;
+
+  const ignoreOtpPromo = /\b(kode\s*otp|otp\b|pin\s*rahasia|jangan\s+berikan|rahasia|verifikasi\s+login|promo\b|diskon\s+s\/d|cashback\s+hingga|voucher\s+gratis|klaim\s+sekarang|menangkan|undian)\b/i;
+  const confirmedTx = /\b(berhasil|sukses|diterima|masuk|terpotong|pembayaran|bayar|transfer|qris|debit|kredit|debited|credited|top\s*up|tarik\s+tunai|pembelian)\b/i;
+  if (/\b(kode\s*otp|jangan\s+berikan|pin\s*rahasia)\b/i.test(text)) return null;
+  if (ignoreOtpPromo.test(text) && !confirmedTx.test(text)) return null;
+
+  const moneyMatch = text.match(/(?:rp\.?\s*|idr\s*)(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?|\d{4,10})(?!\d)/i)
+    || text.match(/\b(?:sebesar|nominal|jumlah|total)\s*(?:rp\.?\s*|idr\s*)?(\d{1,3}(?:[.,]\d{3})+|\d{4,10})\b/i);
+  if (!moneyMatch) return null;
+  let token = moneyMatch[1].trim();
+  const decMatch = token.match(/[.,]\d{1,2}$/);
+  if (decMatch) token = token.slice(0, -decMatch[0].length);
+  const amount = parseInt(token.replace(/[^0-9]/g, ''), 10);
+  if (!amount || amount < 500 || amount > 1000000000000) return null;
+
+  const incomeRe = /\b(uang\s+masuk|dana\s+masuk|transfer\s+masuk|saldo\s+bertambah|menerima\s+(?:dana|transfer|uang|pembayaran)?|berhasil\s+diterima|telah\s+diterima|pembayaran\s+diterima|top\s*up\s+(?:saldo\s+)?berhasil|isi\s+saldo\s+berhasil|cashback\s+diterima|terima\s+dana|terima\s+transfer|kiriman\s+dari|incoming\s+transfer|credited|kredit\s+sebesar|masuk\s+sebesar|masuk\s+rp)\b/i;
+  const expenseRe = /\b(pembayaran|bayar|dibayar|qris|transfer\s+(?:berhasil\s+)?ke\b|kirim\s+(?:uang|dana)\s+ke|debit|debited|terpotong|pengeluaran|transaksi\s+(?:di|berhasil)|pembelian|tagihan|tarik\s+tunai|keluar\s+sebesar|berhasil\s+dikirim|payment\s+to|purchase\s+at)\b/i;
+  if (!confirmedTx.test(text) && !incomeRe.test(text) && !expenseRe.test(text)) return null;
+
+  const hasInc = incomeRe.test(text), hasExp = expenseRe.test(text);
+  let type = 'expense';
+  if (hasInc && !hasExp) type = 'income';
+  else if (hasInc && hasExp && /\b(uang\s+masuk|dana\s+masuk|transfer\s+masuk|menerima|diterima|top\s*up\s+(?:saldo\s+)?berhasil|isi\s+saldo|kredit|credited)\b/i.test(text)) {
+    type = 'income';
+  }
+
+  let source = null;
+  const lo = text.toLowerCase();
+  for (const app of BANK_APPS) {
+    if (app.keywords.some(kw => new RegExp(`\\b${kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(lo))) {
+      source = app; break;
+    }
+  }
+  const sourceId = source ? source.id : 'generic';
+  const sourceName = source ? source.name : 'Notif Bank';
+  const walletKind = source ? source.kind : 'bank';
+
+  let merchant = '';
+  const mMatch = text.match(/(?:\b(?:di|ke|dari|merchant|penerima|pengirim|at|to|from)\s+)([A-Za-z0-9][A-Za-z0-9 .&/\-]{2,36})/i);
+  if (mMatch) {
+    let cand = mMatch[1].split(/\b(sebesar|rp\.?|idr|berhasil|sukses|pada|tgl|tanggal|dengan|via|menggunakan|saldo|sisa)\b/i)[0].trim();
+    cand = cand.replace(/[\s\-.,:;!]+$/, '').trim();
+    if (cand.length >= 2 && cand.toLowerCase() !== sourceName.toLowerCase()) merchant = cand.slice(0, 40);
+  }
+
+  let categoryId = type === 'income' ? 'lainnya_masuk' : 'belanja';
+  const combined = `${merchant} ${text}`.toLowerCase();
+  if (type === 'income') {
+    if (/\b(gaji|payroll|salary)\b/i.test(combined)) categoryId = 'gaji';
+    else if (/\b(bonus|cashback|hadiah|reward)\b/i.test(combined)) categoryId = 'bonus';
+    else if (/\b(usaha|toko|jualan|invoice|freelance)\b/i.test(combined)) categoryId = 'usaha';
+  } else {
+    const matchExp = (t) => {
+      if (!t) return null;
+      if (/\b(indomaret|alfamart|alfamidi|superindo|hypermart|transmart|tokopedia|shopee|blibli|lazada|minimarket|swalayan)\b/i.test(t)) return 'belanja';
+      if (/\b(pertamina|shell|spbu|bensin|parkir|tol|gojek|grab|maxim|kai|mrt|transjakarta|bluebird)\b/i.test(t)) return 'transport';
+      if (/\b(apotek|apotik|kimia farma|k24|klinik|rumah sakit|dokter|halodoc)\b/i.test(t)) return 'kesehatan';
+      if (/\b(pln|listrik|token|pdam|indihome|biznet|telkomsel|indosat|xl|pulsa|paket data|bpjs|wifi|tagihan)\b/i.test(t)) return 'tagihan';
+      if (/\b(xxi|cgv|bioskop|netflix|spotify|youtube|tiket|traveloka)\b/i.test(t)) return 'hiburan';
+      if (/\b(kopi|coffee|starbucks|kenangan|fore|cafe|resto|warung|bakso|mie|ayam|soto|nasi|burger|kfc|mcd|hokben|gofood|grabfood|shopeefood|bakery|roti)\b/i.test(t)) return 'makan';
+      return null;
+    };
+    categoryId = matchExp(merchant) || matchExp(text) || 'belanja';
+  }
+
+  const walletId = matchWalletForBankNotif(sourceId, sourceName, walletKind);
+  const note = merchant ? `${merchant} (${sourceName})` : `${sourceName}: ${text.slice(0, 70)}`;
+  return { type, amount, sourceId, sourceName, walletId, categoryId, merchant, note, date: new Date(), rawText: text };
+}
+
+// ============================================================================
 // LocalStorage & Firestore Sync
 // ============================================================================
 
@@ -1208,6 +1321,7 @@ function renderHome() {
     </div>
 
     <div class="tool-strip">
+      <button class="tool-pill" data-act="open-bank-notif">🔔 Notif Bank</button>
       <button class="tool-pill" data-act="open-budgets">🎯 Anggaran</button>
       <button class="tool-pill" data-act="open-recurring">🗓️ Rutin</button>
       <button class="tool-pill" data-act="open-categories">🏷️ Kategori</button>
@@ -1671,6 +1785,7 @@ function openMenuSheet() {
     <h3 style="margin:0 0 14px;font-size:18px;font-weight:900;">Menu CatatUang</h3>
     <div style="display:flex;flex-direction:column;gap:9px;">
       <button class="btn btn-tonal" data-act="m-family">👥 Buku Keuangan Suami–Istri</button>
+      <button class="btn btn-outline" data-act="m-bank-notif">🔔 Baca Notif Bank & E-Wallet</button>
       <button class="btn btn-outline" data-act="m-transfer">⇄ Transfer Antar Dompet</button>
       <button class="btn btn-outline" data-act="m-budgets">🎯 Anggaran Bulanan</button>
       <button class="btn btn-outline" data-act="m-recurring">🗓️ Tagihan & Transaksi Rutin</button>
@@ -1729,13 +1844,13 @@ function openTxSheet(id, prefill = null) {
   const ws = activeWallets();
   txDraft = {
     id: ex?.id || null,
-    type: ex?.type || 'expense',
+    type: ex?.type || prefill?.type || 'expense',
     amount: ex?.amount || prefill?.amount || 0,
     categoryId: ex?.categoryId || prefill?.categoryId || 'makan',
-    walletId: ex?.walletId || ws[0].id,
+    walletId: ex?.walletId || (prefill?.walletId && ws.some(w => w.id === prefill.walletId) ? prefill.walletId : ws[0].id),
     toWalletId: ex?.toWalletId || (ws[1]?.id || ws[0].id),
     date: ex?.date || prefill?.date || new Date(),
-    note: ex?.note || (prefill?.merchant ? `${prefill.merchant} (Baca Nota)` : ''),
+    note: ex?.note || prefill?.note || (prefill?.merchant ? `${prefill.merchant} (Baca Nota)` : ''),
     merchant: ex?.merchant || prefill?.merchant || '',
   };
   renderTxModal();
@@ -2018,6 +2133,67 @@ function updateReceiptPreview() {
   `;
 }
 
+// --- Smart Bank & E-Wallet Notification Reader Modal ---
+let parsedBankNotif = null;
+function openBankNotifSheet(prefillText = '') {
+  parsedBankNotif = null;
+  openModal(`
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+      <div class="cat-ico" style="width:40px;height:40px;background:#E0F2FE;color:#0284C7;">🔔</div>
+      <div>
+        <h3 style="margin:0;font-size:18px;font-weight:900;">Baca Notif Bank & E-Wallet</h3>
+        <div style="font-size:12px;color:var(--muted);">BCA, Livin', BRImo, SeaBank, GoPay, OVO, DANA, ShopeePay</div>
+      </div>
+    </div>
+    <label class="field-label" style="margin-top:0;">Coba Contoh Notif Bank Instan</label>
+    <div class="chip-row" style="margin-top:4px;margin-bottom:10px;">
+      ${BANK_NOTIF_SAMPLES.map((s, idx) => `<button class="chip" style="padding:6px 11px;" data-act="sample-bank-notif" data-val="${idx}">${esc(s.label)}</button>`).join('')}
+    </div>
+    <textarea id="bank-notif-raw" class="input" rows="3" placeholder="Tempel teks notifikasi bank / e-wallet (OTP & promo otomatis diabaikan)...">${esc(prefillText)}</textarea>
+    <div id="bank-notif-preview" style="margin-top:12px;"></div>
+    <div class="card" style="margin-top:14px;background:var(--soft);padding:12px;">
+      <div style="font-size:12px;font-weight:900;margin-bottom:4px;">📱 Auto-Baca Otomatis di HP</div>
+      <div style="font-size:11.5px;color:var(--muted);line-height:1.45;">
+        • <b>Android (APK):</b> Otomatis menangkap notifikasi bank langsung di latar belakang (hanya bank yang diizinkan, OTP diabaikan).<br/>
+        • <b>iPhone (Apple Shortcuts):</b> Buat Automation Email/SMS Bank → <i>Open URLs</i> ke link Web ini dengan parameter <code>?notif=</code>:
+      </div>
+      <button class="btn btn-outline" style="width:100%;margin-top:8px;padding:8px 10px;font-size:12px;" data-act="copy-web-shortcut">📋 Salin Link Shortcuts iPhone (?notif=)</button>
+    </div>
+  `);
+  document.getElementById('bank-notif-raw')?.addEventListener('input', updateBankNotifPreview);
+  if (prefillText) updateBankNotifPreview();
+}
+
+function updateBankNotifPreview() {
+  const txt = (document.getElementById('bank-notif-raw')?.value || '').trim();
+  const box = document.getElementById('bank-notif-preview');
+  if (!box) return;
+  if (!txt) { box.innerHTML = ''; parsedBankNotif = null; return; }
+  parsedBankNotif = parseBankNotif(txt);
+  if (!parsedBankNotif) {
+    box.innerHTML = `<div class="err-banner" style="margin:0;">Tidak terdeteksi sebagai transaksi (mungkin kode OTP, promo, atau tidak ada nominal Rp).</div>`;
+    return;
+  }
+  const isInc = parsedBankNotif.type === 'income';
+  const cat = findCat(parsedBankNotif.categoryId, parsedBankNotif.type);
+  box.innerHTML = `
+    <div class="ok-banner" style="padding:14px;background:${isInc ? 'var(--green-soft)' : '#FFF1F2'};border-color:${isInc ? '#A7F3D0' : '#FECDD3'};color:var(--text);">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+        <span style="font-size:11.5px;font-weight:900;color:${isInc ? 'var(--green)' : 'var(--red)'};">${esc(parsedBankNotif.sourceName)} · ${isInc ? 'Uang Masuk' : 'Pengeluaran'}</span>
+        <strong style="font-size:16px;color:${isInc ? 'var(--green)' : 'var(--red)'};">${isInc ? '+' : '-'}${fmtRp(parsedBankNotif.amount)}</strong>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px;"><span style="color:var(--muted);">Dompet Cocok</span><strong>${esc(walletName(parsedBankNotif.walletId))}</strong></div>
+      <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px;"><span style="color:var(--muted);">Kategori</span><strong>${cat.emoji} ${esc(cat.label)}</strong></div>
+      ${parsedBankNotif.merchant ? `<div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px;"><span style="color:var(--muted);">Merchant / Pihak</span><strong>${esc(parsedBankNotif.merchant)}</strong></div>` : ''}
+      <div style="font-size:11.5px;color:var(--muted);margin-top:4px;">Catatan: ${esc(parsedBankNotif.note)}</div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
+      <button class="btn btn-primary" style="padding:13px;" data-act="save-bank-notif">✅ Simpan Langsung</button>
+      <button class="btn btn-outline" style="padding:13px;" data-act="edit-bank-notif">✏️ Ubah Dulu</button>
+    </div>
+  `;
+}
+
 // --- Debt & Savings Modals ---
 let debtDraft = null;
 function openDebtSheet(id = null) {
@@ -2224,6 +2400,7 @@ document.addEventListener('click', async (e) => {
     case 'open-menu': openMenuSheet(); break;
     case 'open-family': openFamilySheet(); break;
     case 'open-receipt': openReceiptSheet(); break;
+    case 'open-bank-notif': openBankNotifSheet(); break;
     case 'open-wallet': openWalletSheet(null); break;
     case 'edit-wallet': openWalletSheet(id); break;
     case 'open-transfer': openTxSheet(null); txDraft.type = 'transfer'; renderTxModal(); break;
@@ -2234,6 +2411,7 @@ document.addEventListener('click', async (e) => {
     case 'load-sample': loadSampleData(); break;
 
     case 'm-family': closeModal(); openFamilySheet(); break;
+    case 'm-bank-notif': closeModal(); openBankNotifSheet(); break;
     case 'm-transfer': closeModal(); openTxSheet(null); txDraft.type = 'transfer'; renderTxModal(); break;
     case 'm-budgets': closeModal(); openBudgetsSheet(); break;
     case 'm-recurring': closeModal(); openRecurringSheet(); break;
@@ -2351,6 +2529,42 @@ document.addEventListener('click', async (e) => {
       document.getElementById('receipt-raw').value = SAMPLE_RECEIPT;
       updateReceiptPreview(); break;
     case 'apply-receipt': if (parsedReceipt) openTxSheet(null, parsedReceipt); break;
+
+    // Bank & E-Wallet Notif Reader
+    case 'sample-bank-notif': {
+      const sample = BANK_NOTIF_SAMPLES[Number(val)];
+      const ta = document.getElementById('bank-notif-raw');
+      if (sample && ta) {
+        ta.value = sample.text;
+        updateBankNotifPreview();
+      }
+      break;
+    }
+    case 'save-bank-notif': {
+      if (!parsedBankNotif) break;
+      await saveTransaction({
+        id: null,
+        type: parsedBankNotif.type,
+        amount: parsedBankNotif.amount,
+        categoryId: parsedBankNotif.categoryId,
+        date: parsedBankNotif.date,
+        note: parsedBankNotif.note,
+        merchant: parsedBankNotif.merchant,
+        walletId: parsedBankNotif.walletId,
+        toWalletId: '',
+      });
+      closeModal();
+      break;
+    }
+    case 'edit-bank-notif':
+      if (parsedBankNotif) openTxSheet(null, parsedBankNotif);
+      break;
+    case 'copy-web-shortcut': {
+      const url = `${location.origin}/?notif=`;
+      try { await navigator.clipboard?.writeText(url); } catch (_) {}
+      alert(`Link Shortcuts disalin!\n${url}`);
+      break;
+    }
 
     // Debts
     case 'edit-debt': openDebtSheet(id); break;
@@ -2494,6 +2708,12 @@ document.addEventListener('click', async (e) => {
 
 loadLocal();
 render();
+
+const incomingNotif = new URLSearchParams(location.search).get('notif');
+if (incomingNotif && incomingNotif.trim()) {
+  openBankNotifSheet(incomingNotif.trim());
+  try { history.replaceState(null, '', location.pathname); } catch (_) {}
+}
 
 const cfg = await fetch('/firebase-config.json').then(r => r.json());
 const app = initializeApp(cfg);

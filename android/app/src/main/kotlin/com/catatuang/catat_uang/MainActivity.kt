@@ -5,7 +5,9 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Bundle
 import android.provider.MediaStore
+import android.provider.Settings
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -27,18 +29,35 @@ class MainActivity : FlutterActivity() {
         private const val REQ_GALLERY_PICK = 4003
     }
 
+    private var methodChannel: MethodChannel? = null
     private var pendingReceiptResult: MethodChannel.Result? = null
     private var pendingPhotoUri: Uri? = null
     private var pendingAuthResult: MethodChannel.Result? = null
     private var pendingAuthScheme: String = "catatuang"
     private var awaitingBrowserReturn: Boolean = false
 
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        handleIncomingNotifIntent(intent)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
-            .setMethodCallHandler { call, result ->
-                handleMethodCall(call, result)
+        val ch = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
+        methodChannel = ch
+        ch.setMethodCallHandler { call, result ->
+            handleMethodCall(call, result)
+        }
+        BankNotificationListenerService.onNewCapturedListener = {
+            runOnUiThread {
+                methodChannel?.invokeMethod("onBankNotifReceived", null)
             }
+        }
+    }
+
+    override fun onDestroy() {
+        BankNotificationListenerService.onNewCapturedListener = null
+        super.onDestroy()
     }
 
     private fun handleMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -66,7 +85,61 @@ class MainActivity : FlutterActivity() {
                 awaitingBrowserReturn = true
                 launchAuthBrowser(url)
             }
+            "isNotifListenerEnabled" -> {
+                result.success(isNotificationAccessGranted())
+            }
+            "openNotifListenerSettings" -> {
+                try {
+                    val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    startActivity(intent)
+                    result.success(true)
+                } catch (err: Exception) {
+                    result.error("SETTINGS_ERROR", "Tidak dapat membuka Pengaturan Akses Notifikasi: ${err.message}", null)
+                }
+            }
+            "getCapturedBankNotifs" -> {
+                result.success(BankNotificationListenerService.readQueueJson(applicationContext))
+            }
+            "clearCapturedBankNotifs" -> {
+                BankNotificationListenerService.clearQueue(applicationContext)
+                result.success(true)
+            }
+            "setAllowedBankPackages" -> {
+                val list = call.argument<List<String>>("packages") ?: emptyList()
+                BankNotificationListenerService.setAllowedPackages(applicationContext, list.toSet())
+                result.success(true)
+            }
             else -> result.notImplemented()
+        }
+    }
+
+    private fun isNotificationAccessGranted(): Boolean {
+        val enabled = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
+            ?: return false
+        val pkg = applicationContext.packageName
+        return enabled.split(":").any { entry ->
+            entry.startsWith("$pkg/") || entry.contains(pkg)
+        }
+    }
+
+    private fun handleIncomingNotifIntent(intent: Intent?) {
+        val data = intent?.data ?: return
+        if (data.scheme == "catatuang" && data.host == "notif") {
+            val text = data.getQueryParameter("text")?.trim() ?: ""
+            val title = data.getQueryParameter("title")?.trim()
+                ?: data.getQueryParameter("source")?.trim()
+                ?: "Notif Bank"
+            if (text.isNotEmpty()) {
+                BankNotificationListenerService.enqueueNotif(
+                    context = applicationContext,
+                    packageName = "shortcut.deeplink",
+                    title = title,
+                    text = text,
+                    timestampMs = System.currentTimeMillis()
+                )
+            }
         }
     }
 
@@ -209,8 +282,9 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        handleIncomingNotifIntent(intent)
         val data = intent.data
-        if (data != null && data.scheme == pendingAuthScheme && pendingAuthResult != null) {
+        if (data != null && data.scheme == pendingAuthScheme && data.host == "auth" && pendingAuthResult != null) {
             awaitingBrowserReturn = false
             pendingAuthResult?.success(data.toString())
             pendingAuthResult = null
@@ -220,7 +294,6 @@ class MainActivity : FlutterActivity() {
     override fun onResume() {
         super.onResume()
         if (awaitingBrowserReturn && pendingAuthResult != null) {
-            // Delay briefly so any pending deep-link intent is processed first
             window.decorView.postDelayed({
                 if (awaitingBrowserReturn && pendingAuthResult != null) {
                     awaitingBrowserReturn = false

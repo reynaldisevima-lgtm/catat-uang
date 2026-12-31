@@ -6,6 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/finance_models.dart';
 import '../services/firebase_sync_service.dart';
+import '../services/ios_native_bridge.dart';
+import '../utils/bank_notif_parser.dart';
 import '../utils/formatters.dart';
 
 enum PeriodFilter { daily, monthly, all }
@@ -80,6 +82,7 @@ class FinanceStore extends ChangeNotifier {
 
   static const String _storageKey = 'catatuang_store_v1';
   static const String _cloudPrefsKey = 'catatuang_cloud_v1';
+  static const String _notifPrefsKey = 'catatuang_notif_store_v1';
 
   final FirebaseSyncService _syncService;
   final List<FinanceTransaction> _transactions = [];
@@ -89,6 +92,12 @@ class FinanceStore extends ChangeNotifier {
   final List<CategoryBudget> _budgets = [];
   final List<RecurringTemplate> _recurring = [];
   final List<CustomCategory> _customCategories = [];
+
+  final List<CapturedBankNotif> _pendingBankNotifs = [];
+  final List<String> _seenNotifFingerprints = [];
+  bool _autoSaveBankNotifs = false;
+  Set<String> _enabledBankIds =
+      BankNotifParser.supportedApps.map((a) => a.id).toSet();
 
   CloudUserSession? _cloudUser;
   String _familyRole = FamilyRoles.suami;
@@ -114,6 +123,11 @@ class FinanceStore extends ChangeNotifier {
       List.unmodifiable(_recurring);
   List<CustomCategory> get customCategories =>
       List.unmodifiable(_customCategories);
+
+  List<CapturedBankNotif> get pendingBankNotifs =>
+      List.unmodifiable(_pendingBankNotifs);
+  bool get autoSaveBankNotifs => _autoSaveBankNotifs;
+  Set<String> get enabledBankIds => Set.unmodifiable(_enabledBankIds);
 
   CloudUserSession? get cloudUser => _cloudUser;
   bool get isSignedIn => _cloudUser != null;
@@ -273,8 +287,39 @@ class FinanceStore extends ChangeNotifier {
       }
     }
 
+    final notifRaw = prefs.getString(_notifPrefsKey);
+    _pendingBankNotifs.clear();
+    _seenNotifFingerprints.clear();
+    if (notifRaw != null && notifRaw.isNotEmpty) {
+      try {
+        final nd = jsonDecode(notifRaw) as Map<String, dynamic>;
+        _autoSaveBankNotifs = nd['autoSave'] as bool? ?? false;
+        final enabled = nd['enabledBankIds'] as List<dynamic>?;
+        if (enabled != null) {
+          _enabledBankIds = enabled.whereType<String>().toSet();
+        }
+        final pending = nd['pending'] as List<dynamic>? ?? const [];
+        _pendingBankNotifs.addAll(
+          pending
+              .whereType<Map<String, dynamic>>()
+              .map(CapturedBankNotif.fromJson),
+        );
+        final seen = nd['seenFingerprints'] as List<dynamic>? ?? const [];
+        _seenNotifFingerprints.addAll(seen.whereType<String>());
+      } catch (err) {
+        debugPrint('CatatUang: gagal memuat konfigurasi notif bank: $err');
+      }
+    }
+
     _loaded = true;
     notifyListeners();
+
+    unawaited(
+      IosNativeBridge.setAllowedBankPackages(
+        BankNotifParser.packagesForBankIds(_enabledBankIds),
+      ),
+    );
+    unawaited(syncNativeBankNotifs());
 
     if (isUsingSharedCloudBook) {
       _startAutoPoll();
@@ -322,6 +367,17 @@ class FinanceStore extends ChangeNotifier {
       'familyBooks': _familyBooks.map((b) => b.toJson()).toList(),
     });
     await prefs.setString(_cloudPrefsKey, payload);
+  }
+
+  Future<void> _persistNotifPrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    final payload = jsonEncode({
+      'autoSave': _autoSaveBankNotifs,
+      'enabledBankIds': _enabledBankIds.toList(),
+      'pending': _pendingBankNotifs.map((n) => n.toJson()).toList(),
+      'seenFingerprints': _seenNotifFingerprints,
+    });
+    await prefs.setString(_notifPrefsKey, payload);
   }
 
   void _sortAll() {
@@ -1772,6 +1828,187 @@ class FinanceStore extends ChangeNotifier {
     await _persist();
   }
 
+  // ---------------------------------------------------------------------------
+  // 7. Smart Bank & E-Wallet Notification Auto-Reader
+  // ---------------------------------------------------------------------------
+
+  String _matchWalletId(
+    String sourceId,
+    String sourceName,
+    WalletKind fallbackKind,
+  ) {
+    final all = wallets;
+    final srcLo = sourceId.toLowerCase();
+    final nameLo = sourceName.toLowerCase();
+    for (final w in all) {
+      final wLo = w.name.toLowerCase();
+      if (srcLo.isNotEmpty && srcLo != 'generic' && wLo.contains(srcLo)) {
+        return w.id;
+      }
+      if (nameLo.isNotEmpty && wLo.contains(nameLo.split(' ').first)) {
+        return w.id;
+      }
+    }
+    for (final w in all) {
+      if (w.kind == fallbackKind) return w.id;
+    }
+    return defaultWalletId;
+  }
+
+  /// Parses raw notification text from Android NotificationListenerService,
+  /// iOS Shortcuts deep link, or manual paste. Returns null if ignored (OTP,
+  /// promo, no valid amount, or duplicate within 2-minute window).
+  Future<CapturedBankNotif?> ingestRawBankNotif({
+    required String text,
+    String title = '',
+    String packageName = '',
+    DateTime? timestamp,
+    bool ignoreDuplicate = false,
+  }) async {
+    final parsed = BankNotifParser.parse(
+      text: text,
+      title: title,
+      packageName: packageName,
+      timestamp: timestamp,
+    );
+    if (parsed == null) return null;
+
+    if (!ignoreDuplicate &&
+        _seenNotifFingerprints.contains(parsed.fingerprint)) {
+      return null;
+    }
+    _seenNotifFingerprints.add(parsed.fingerprint);
+    if (_seenNotifFingerprints.length > 150) {
+      _seenNotifFingerprints.removeRange(
+        0,
+        _seenNotifFingerprints.length - 150,
+      );
+    }
+
+    final walletId = _matchWalletId(
+      parsed.sourceId,
+      parsed.sourceName,
+      parsed.suggestedWalletKind,
+    );
+
+    final captured = CapturedBankNotif(
+      id: _nextId('bnotif'),
+      type: parsed.type,
+      amount: parsed.amount,
+      sourceName: parsed.sourceName,
+      walletId: walletId,
+      categoryId: parsed.suggestedCategoryId,
+      merchant: parsed.merchant,
+      note: parsed.note,
+      rawText: parsed.rawText,
+      timestamp: parsed.timestamp,
+      fingerprint: parsed.fingerprint,
+    );
+
+    if (_autoSaveBankNotifs) {
+      await addTransaction(
+        type: captured.type,
+        amount: captured.amount,
+        categoryId: captured.categoryId,
+        date: captured.timestamp,
+        note: captured.note,
+        merchant: captured.merchant,
+        walletId: captured.walletId,
+      );
+      await _persistNotifPrefs();
+      return captured;
+    }
+
+    _pendingBankNotifs.insert(0, captured);
+    if (_pendingBankNotifs.length > 50) {
+      _pendingBankNotifs.removeRange(50, _pendingBankNotifs.length);
+    }
+    notifyListeners();
+    await _persistNotifPrefs();
+    return captured;
+  }
+
+  Future<FinanceTransaction?> approveBankNotif(String notifId) async {
+    final idx = _pendingBankNotifs.indexWhere((n) => n.id == notifId);
+    if (idx == -1) return null;
+    final item = _pendingBankNotifs.removeAt(idx);
+    notifyListeners();
+    await _persistNotifPrefs();
+    return addTransaction(
+      type: item.type,
+      amount: item.amount,
+      categoryId: item.categoryId,
+      date: item.timestamp,
+      note: item.note,
+      merchant: item.merchant,
+      walletId: item.walletId,
+    );
+  }
+
+  Future<int> approveAllBankNotifs() async {
+    final snapshot = List<CapturedBankNotif>.from(_pendingBankNotifs);
+    if (snapshot.isEmpty) return 0;
+    _pendingBankNotifs.clear();
+    notifyListeners();
+    await _persistNotifPrefs();
+    for (final item in snapshot) {
+      await addTransaction(
+        type: item.type,
+        amount: item.amount,
+        categoryId: item.categoryId,
+        date: item.timestamp,
+        note: item.note,
+        merchant: item.merchant,
+        walletId: item.walletId,
+      );
+    }
+    return snapshot.length;
+  }
+
+  Future<void> dismissBankNotif(String notifId) async {
+    _pendingBankNotifs.removeWhere((n) => n.id == notifId);
+    notifyListeners();
+    await _persistNotifPrefs();
+  }
+
+  Future<void> setAutoSaveBankNotifs(bool value) async {
+    if (_autoSaveBankNotifs == value) return;
+    _autoSaveBankNotifs = value;
+    notifyListeners();
+    await _persistNotifPrefs();
+  }
+
+  Future<void> toggleEnabledBank(String bankId) async {
+    if (_enabledBankIds.contains(bankId)) {
+      _enabledBankIds.remove(bankId);
+    } else {
+      _enabledBankIds.add(bankId);
+    }
+    notifyListeners();
+    await _persistNotifPrefs();
+    await IosNativeBridge.setAllowedBankPackages(
+      BankNotifParser.packagesForBankIds(_enabledBankIds),
+    );
+  }
+
+  /// Drains notifications buffered by Android NotificationListenerService or
+  /// iOS Shortcuts deep links (`catatuang://notif?text=...`).
+  Future<int> syncNativeBankNotifs() async {
+    final raws = await IosNativeBridge.drainCapturedBankNotifs();
+    if (raws.isEmpty) return 0;
+    var count = 0;
+    for (final raw in raws) {
+      final res = await ingestRawBankNotif(
+        text: raw.text,
+        title: raw.title,
+        packageName: raw.packageName,
+        timestamp: raw.timestamp,
+      );
+      if (res != null) count += 1;
+    }
+    return count;
+  }
+
   Future<void> clearAllData() async {
     _transactions.clear();
     _debts.clear();
@@ -1779,10 +2016,12 @@ class FinanceStore extends ChangeNotifier {
     _budgets.clear();
     _recurring.clear();
     _customCategories.clear();
+    _pendingBankNotifs.clear();
     _wallets
       ..clear()
       ..addAll(WalletAccount.defaults());
     notifyListeners();
     await _persist();
+    await _persistNotifPrefs();
   }
 }

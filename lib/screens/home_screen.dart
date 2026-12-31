@@ -6,6 +6,7 @@ import '../state/finance_store.dart';
 import '../theme/pastel_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/animated_icons.dart';
+import '../widgets/bank_notif_sheet.dart';
 import '../widgets/family_book_sheet.dart';
 import '../widgets/feature_sheets.dart';
 import '../widgets/receipt_scanner_sheet.dart';
@@ -128,6 +129,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final now = DateTime.now();
     final alertBudgets = widget.store.alertBudgetsForMonth(now);
     final unpaidRecurring = widget.store.unpaidRecurringForMonth(now);
+    final pendingNotifs = widget.store.pendingBankNotifs;
     final wallets = widget.store.wallets;
 
     final grouped = <String, List<FinanceTransaction>>{};
@@ -183,7 +185,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   color: PastelColors.ink,
                 ),
                 onSelected: (val) async {
-                  if (val == 'transfer') {
+                  if (val == 'notifs') {
+                    await showBankNotifSheet(context, store: widget.store);
+                  } else if (val == 'transfer') {
                     await showTransferSheet(context, store: widget.store);
                   } else if (val == 'budgets') {
                     await showBudgetsSheet(
@@ -234,6 +238,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   }
                 },
                 itemBuilder: (_) => const [
+                  PopupMenuItem(
+                    value: 'notifs',
+                    child: Text('Auto-Baca Notif Bank & E-Wallet'),
+                  ),
                   PopupMenuItem(
                     value: 'transfer',
                     child: Text('Transfer Antar Dompet'),
@@ -601,6 +609,85 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
 
+                  // 1.5 Pending Bank & E-Wallet Notification Banner (1-tap Simpan / Tinjau)
+                  if (pendingNotifs.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 13,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: PastelColors.skySoft,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: const Color(0xFFBAE6FD)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.notifications_active_rounded,
+                            size: 20,
+                            color: Color(0xFF0284C7),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: InkWell(
+                              onTap: () => showBankNotifSheet(
+                                context,
+                                store: widget.store,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${pendingNotifs.length} Notif Bank terdeteksi',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                      color: PastelColors.ink,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${pendingNotifs.first.sourceName} · ${pendingNotifs.first.type == TransactionType.income ? "+" : "-"}${IdFormatters.rupiah(pendingNotifs.first.amount)}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: PastelColors.muted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          FilledButton(
+                            onPressed: () => widget.store
+                                .approveBankNotif(pendingNotifs.first.id),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFF0284C7),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 11,
+                                vertical: 6,
+                              ),
+                              minimumSize: Size.zero,
+                            ),
+                            child: const Text(
+                              'Simpan',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+
                   // 2. Budget Alert Banner (when >= 80% or over budget)
                   if (alertBudgets.isNotEmpty) ...[
                     const SizedBox(height: 10),
@@ -788,11 +875,23 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 10),
 
-                  // Quick Tools Row (Anggaran, Rutin, Kategori, Ekspor)
+                  // Quick Tools Row (Notif Bank, Anggaran, Rutin, Kategori, Ekspor)
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
+                        _QuickToolPill(
+                          icon: Icons.notifications_active_rounded,
+                          label: pendingNotifs.isNotEmpty
+                              ? 'Notif Bank (${pendingNotifs.length})'
+                              : 'Notif Bank',
+                          color: const Color(0xFF0284C7),
+                          onTap: () => showBankNotifSheet(
+                            context,
+                            store: widget.store,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
                         _QuickToolPill(
                           icon: Icons.pie_chart_rounded,
                           label: 'Anggaran',

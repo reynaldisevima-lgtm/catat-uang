@@ -1,6 +1,7 @@
 import 'package:catat_uang/app.dart';
 import 'package:catat_uang/models/finance_models.dart';
 import 'package:catat_uang/state/finance_store.dart';
+import 'package:catat_uang/utils/bank_notif_parser.dart';
 import 'package:catat_uang/utils/formatters.dart';
 import 'package:catat_uang/utils/receipt_parser.dart';
 import 'package:catat_uang/utils/report_exporter.dart';
@@ -331,6 +332,144 @@ Total Bayar    24.000
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       expect(find.text('Tabungan & Target'), findsOneWidget);
+    });
+  });
+
+  group('BankNotifParser & Auto-Reader', () {
+    test('parses BCA income, Livin QRIS expense, GoPay cafe, and ignores OTP/promo',
+        () {
+      final bca = BankNotifParser.parse(
+        title: 'myBCA',
+        text: 'Transfer masuk sebesar Rp 1.500.000 dari PT MAJU JAYA berhasil diterima',
+        packageName: 'com.bca.mybca.omni.android',
+      );
+      expect(bca, isNotNull);
+      expect(bca!.type, TransactionType.income);
+      expect(bca.amount, 1500000);
+      expect(bca.sourceId, 'bca');
+      expect(bca.suggestedWalletKind, WalletKind.bank);
+
+      final livin = BankNotifParser.parse(
+        title: "Livin' by Mandiri",
+        text: 'Pembayaran QRIS di INDOMARET sebesar Rp 48.500 berhasil',
+        packageName: 'id.bmri.livin',
+      );
+      expect(livin, isNotNull);
+      expect(livin!.type, TransactionType.expense);
+      expect(livin.amount, 48500);
+      expect(livin.sourceId, 'mandiri');
+      expect(livin.suggestedCategoryId, 'belanja');
+
+      final gopay = BankNotifParser.parse(
+        title: 'GoPay',
+        text: 'Pembayaran berhasil Rp 29.000 di Kopi Kenangan menggunakan GoPay',
+        packageName: 'com.gojek.gopay',
+      );
+      expect(gopay, isNotNull);
+      expect(gopay!.type, TransactionType.expense);
+      expect(gopay.amount, 29000);
+      expect(gopay.sourceId, 'gopay');
+      expect(gopay.suggestedWalletKind, WalletKind.ewallet);
+      expect(gopay.suggestedCategoryId, 'makan');
+
+      final otp = BankNotifParser.parse(
+        title: 'BCA',
+        text: 'Kode OTP Anda adalah 482910 untuk transaksi Rp 500.000. Jangan berikan kepada siapapun!',
+      );
+      expect(otp, isNull);
+
+      final promo = BankNotifParser.parse(
+        title: 'GoPay',
+        text: 'Promo spesial! Cashback hingga Rp 50.000 klaim sekarang!',
+      );
+      expect(promo, isNull);
+    });
+
+    test('queues, deduplicates, matches wallet, approves, and supports auto-save',
+        () async {
+      final store = FinanceStore();
+      await store.load();
+      final bca = await store.addWallet(
+        name: 'BCA Keluarga',
+        kind: WalletKind.bank,
+        initialBalance: 0,
+      );
+
+      final ts = DateTime(2026, 12, 31, 10, 0);
+      final first = await store.ingestRawBankNotif(
+        title: 'myBCA',
+        text: 'Transfer masuk sebesar Rp 750.000 dari Budi berhasil diterima',
+        packageName: 'com.bca',
+        timestamp: ts,
+      );
+      expect(first, isNotNull);
+      expect(first!.walletId, bca.id);
+      expect(store.pendingBankNotifs.length, 1);
+
+      // Duplicate within 2-minute window is ignored
+      final dup = await store.ingestRawBankNotif(
+        title: 'myBCA',
+        text: 'Transfer masuk sebesar Rp 750.000 dari Budi berhasil diterima',
+        packageName: 'com.bca',
+        timestamp: ts.add(const Duration(seconds: 30)),
+      );
+      expect(dup, isNull);
+      expect(store.pendingBankNotifs.length, 1);
+
+      // Approve converts pending notif into real transaction
+      await store.approveBankNotif(first.id);
+      expect(store.pendingBankNotifs, isEmpty);
+      expect(store.transactions.length, 1);
+      expect(store.walletBalance(bca.id), 750000);
+
+      // Auto-save mode records immediately without queuing
+      await store.setAutoSaveBankNotifs(true);
+      final auto = await store.ingestRawBankNotif(
+        title: 'GoPay',
+        text: 'Pembayaran berhasil Rp 35.000 di Kopi Kenangan menggunakan GoPay',
+        timestamp: ts.add(const Duration(minutes: 5)),
+      );
+      expect(auto, isNotNull);
+      expect(store.pendingBankNotifs, isEmpty);
+      expect(store.transactions.length, 2);
+      expect(store.totalBalance, 715000);
+    });
+
+    testWidgets('opens BankNotifSheet and parses sample bank notification',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.reset);
+
+      final store = FinanceStore();
+      await store.load();
+
+      await tester.pumpWidget(CatatUangApp(store: store));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+
+      await tester.tap(find.text('Notif Bank'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+
+      expect(find.text('Auto-Baca Notif Bank'), findsOneWidget);
+
+      // Tap BCA Masuk preset sample -> enters Kotak Tinjau
+      await tester.tap(find.text('BCA Masuk'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+
+      expect(find.text('Kotak Tinjau (1)'), findsOneWidget);
+      expect(find.text('+Rp 1.500.000'), findsOneWidget);
+
+      // Tap Simpan inside review queue (last matches the topmost modal sheet)
+      await tester.tap(find.text('Simpan').last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+
+      expect(store.pendingBankNotifs, isEmpty);
+      expect(store.transactions.length, 1);
+      expect(store.transactions.first.amount, 1500000);
     });
   });
 }

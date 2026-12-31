@@ -3,6 +3,64 @@ import Flutter
 import UIKit
 import Vision
 
+enum CatatUangNotifInbox {
+  private static let queueKey = "catatuang_pending_notifs_json"
+  private static let maxQueue = 50
+  static var onNewCaptured: (() -> Void)?
+
+  static func captureIncomingUrl(_ url: URL) -> Bool {
+    guard url.scheme?.lowercased() == "catatuang",
+          url.host?.lowercased() == "notif",
+          let comps = URLComponents(url: url, resolvingAgainstBaseURL: false)
+    else {
+      return false
+    }
+    let items = comps.queryItems ?? []
+    let text = (items.first(where: { $0.name == "text" })?.value ?? "")
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    let title = (items.first(where: { $0.name == "title" || $0.name == "source" })?.value ?? "Apple Shortcuts")
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !text.isEmpty else { return false }
+
+    var list = readArray()
+    list.append([
+      "packageName": "ios.shortcuts",
+      "title": String(title.prefix(160)),
+      "text": String(text.prefix(600)),
+      "timestampMs": Int64(Date().timeIntervalSince1970 * 1000)
+    ])
+    if list.count > maxQueue {
+      list = Array(list.suffix(maxQueue))
+    }
+    if let data = try? JSONSerialization.data(withJSONObject: list),
+       let str = String(data: data, encoding: .utf8) {
+      UserDefaults.standard.set(str, forKey: queueKey)
+    }
+    DispatchQueue.main.async {
+      onNewCaptured?()
+    }
+    return true
+  }
+
+  private static func readArray() -> [[String: Any]] {
+    guard let raw = UserDefaults.standard.string(forKey: queueKey),
+          let data = raw.data(using: .utf8),
+          let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
+    else {
+      return []
+    }
+    return arr
+  }
+
+  static func readQueueJson() -> String {
+    return UserDefaults.standard.string(forKey: queueKey) ?? "[]"
+  }
+
+  static func clearQueue() {
+    UserDefaults.standard.set("[]", forKey: queueKey)
+  }
+}
+
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var nativeHelper: CatatUangNativeBridge?
@@ -11,7 +69,21 @@ import Vision
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    if let url = launchOptions?[.url] as? URL {
+      _ = CatatUangNotifInbox.captureIncomingUrl(url)
+    }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  override func application(
+    _ app: UIApplication,
+    open url: URL,
+    options: [UIApplication.OpenURLOptionsKey: Any] = [:]
+  ) -> Bool {
+    if CatatUangNotifInbox.captureIncomingUrl(url) {
+      return true
+    }
+    return super.application(app, open: url, options: options)
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
@@ -21,7 +93,7 @@ import Vision
       name: "catatuang/native",
       binaryMessenger: engineBridge.applicationRegistrar.messenger()
     )
-    let helper = CatatUangNativeBridge()
+    let helper = CatatUangNativeBridge(channel: channel)
     self.nativeHelper = helper
     channel.setMethodCallHandler { [weak helper] call, result in
       helper?.handle(call: call, result: result)
@@ -34,8 +106,17 @@ final class CatatUangNativeBridge: NSObject,
   UINavigationControllerDelegate,
   ASWebAuthenticationPresentationContextProviding
 {
+  private weak var channel: FlutterMethodChannel?
   private var pendingReceiptResult: FlutterResult?
   private var webAuthSession: ASWebAuthenticationSession?
+
+  init(channel: FlutterMethodChannel) {
+    self.channel = channel
+    super.init()
+    CatatUangNotifInbox.onNewCaptured = { [weak self] in
+      self?.channel?.invokeMethod("onBankNotifReceived", arguments: nil)
+    }
+  }
 
   func handle(call: FlutterMethodCall, result: @escaping FlutterResult) {
     switch call.method {
@@ -54,6 +135,17 @@ final class CatatUangNativeBridge: NSObject,
         return
       }
       startWebAuth(url: url, callbackScheme: scheme, result: result)
+    case "isNotifListenerEnabled":
+      result(false)
+    case "openNotifListenerSettings":
+      result(false)
+    case "getCapturedBankNotifs":
+      result(CatatUangNotifInbox.readQueueJson())
+    case "clearCapturedBankNotifs":
+      CatatUangNotifInbox.clearQueue()
+      result(true)
+    case "setAllowedBankPackages":
+      result(true)
     default:
       result(FlutterMethodNotImplemented)
     }

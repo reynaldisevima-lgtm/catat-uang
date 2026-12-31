@@ -16,6 +16,7 @@ class PastelColors {
   static const Color peachStart = Color(0xFFFFE5D4);
   static const Color blushEnd = Color(0xFFFFDCE8);
   static const Color skyMint = Color(0xFFD5F3EC);
+  static const Color skySoft = Color(0xFFE0F2FE);
   static const Color butterYellow = Color(0xFFFFF3C4);
   static const Color lavenderSoft = Color(0xFFEDE9FE);
 

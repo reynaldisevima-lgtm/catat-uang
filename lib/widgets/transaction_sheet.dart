@@ -4,18 +4,20 @@ import 'package:material_ui/material_ui.dart';
 import '../models/finance_models.dart';
 import '../state/finance_store.dart';
 import '../theme/pastel_theme.dart';
+import '../utils/bank_notif_parser.dart';
 import '../utils/formatters.dart';
 import '../utils/receipt_parser.dart';
 import 'feature_sheets.dart';
 import 'receipt_scanner_sheet.dart';
 
-Future<void> showTransactionSheet(
+Future<bool?> showTransactionSheet(
   BuildContext context, {
   required FinanceStore store,
   FinanceTransaction? existing,
   ParsedReceipt? prefillReceipt,
+  CapturedBankNotif? prefillBankNotif,
 }) {
-  return showModalBottomSheet<void>(
+  return showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -27,6 +29,7 @@ Future<void> showTransactionSheet(
       store: store,
       existing: existing,
       prefillReceipt: prefillReceipt,
+      prefillBankNotif: prefillBankNotif,
     ),
   );
 }
@@ -36,11 +39,13 @@ class _TransactionSheetBody extends StatefulWidget {
     required this.store,
     this.existing,
     this.prefillReceipt,
+    this.prefillBankNotif,
   });
 
   final FinanceStore store;
   final FinanceTransaction? existing;
   final ParsedReceipt? prefillReceipt;
+  final CapturedBankNotif? prefillBankNotif;
 
   @override
   State<_TransactionSheetBody> createState() => _TransactionSheetBodyState();
@@ -64,27 +69,33 @@ class _TransactionSheetBodyState extends State<_TransactionSheetBody> {
     super.initState();
     final tx = widget.existing;
     final receipt = widget.prefillReceipt;
+    final notif = widget.prefillBankNotif;
     final wallets = widget.store.wallets;
 
-    _type = tx?.type ?? TransactionType.expense;
+    _type = tx?.type ?? notif?.type ?? TransactionType.expense;
     _categoryId = tx?.categoryId ??
+        notif?.categoryId ??
         receipt?.suggestedCategoryId ??
         widget.store.categoriesForType(_type).first.id;
     _walletId = tx?.walletId.isNotEmpty == true
         ? tx!.walletId
-        : wallets.first.id;
+        : (notif?.walletId.isNotEmpty == true &&
+                wallets.any((w) => w.id == notif!.walletId)
+            ? notif!.walletId
+            : wallets.first.id);
     _toWalletId = tx?.toWalletId.isNotEmpty == true
         ? tx!.toWalletId
         : (wallets.length > 1 ? wallets[1].id : wallets.first.id);
-    _date = tx?.date ?? receipt?.date ?? DateTime.now();
-    _merchant = tx?.merchant ?? receipt?.merchant ?? '';
+    _date = tx?.date ?? notif?.timestamp ?? receipt?.date ?? DateTime.now();
+    _merchant = tx?.merchant ?? notif?.merchant ?? receipt?.merchant ?? '';
 
-    final initialAmount = tx?.amount ?? receipt?.amount ?? 0;
+    final initialAmount = tx?.amount ?? notif?.amount ?? receipt?.amount ?? 0;
     _amountCtrl = TextEditingController(
       text: initialAmount > 0 ? IdFormatters.digitsWithDots(initialAmount) : '',
     );
     _noteCtrl = TextEditingController(
       text: tx?.note ??
+          notif?.note ??
           (receipt?.merchant != null ? '${receipt!.merchant} (Baca Nota)' : ''),
     );
   }
@@ -206,7 +217,7 @@ class _TransactionSheetBodyState extends State<_TransactionSheetBody> {
       );
     }
 
-    if (mounted) Navigator.of(context).pop();
+    if (mounted) Navigator.of(context).pop(true);
   }
 
   @override
